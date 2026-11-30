@@ -1,4 +1,4 @@
-import { BREAK_MINUTES } from '../game/config';
+import { BREAK_MINUTES, EARLY_END_REWARD_RATE } from '../game/config';
 import { potionDef } from '../game/content';
 import { duration } from '../game/format';
 import type { SessionResult } from '../game/state';
@@ -9,6 +9,8 @@ export function ResultCard({ result, xpUnspent, onBreak, onSkip }: { result: Ses
   const potion = result.potion ? potionDef(result.potion) : null;
   const leveled = result.levelAfter > result.levelBefore;
   const nothing = result.minutes === 0;
+  const halved = !result.completed && !nothing;
+  const pct = Math.round(EARLY_END_REWARD_RATE * 100);
 
   return (
     <Modal className="result-card" labelledBy="result-title">
@@ -32,12 +34,14 @@ export function ResultCard({ result, xpUnspent, onBreak, onSkip }: { result: Ses
             </span>
             <span className="reward__value">+{result.xp} XP</span>
             {result.bonusXp > 0 && <span className="reward__note">includes +{result.bonusXp} focus bonus</span>}
+            {halved && <span className="reward__note reward__note--penalty">{pct}% kept for ending early</span>}
           </li>
           <li className="reward reward--gold">
             <span className="reward__icon" aria-hidden="true">
               🪙
             </span>
             <span className="reward__value">+{result.gold} gold</span>
+            {halved && <span className="reward__note reward__note--penalty">{pct}% kept for ending early</span>}
           </li>
         </ul>
       )}
@@ -47,7 +51,7 @@ export function ResultCard({ result, xpUnspent, onBreak, onSkip }: { result: Ses
           <span aria-hidden="true">⭐</span> Level up! You are now level {result.levelAfter}
         </p>
       )}
-      {!result.completed && !nothing && <p className="note">Finish a full session to brew a potion and earn the focus bonus.</p>}
+      {halved && <p className="note">Ending early halves your rewards. Finish the full session to keep everything, brew a potion and earn the focus bonus.</p>}
       {xpUnspent > 0 && <p className="note">You have {xpUnspent} XP to invest in spells at the Library.</p>}
 
       <div className="modal__actions modal__actions--stack">

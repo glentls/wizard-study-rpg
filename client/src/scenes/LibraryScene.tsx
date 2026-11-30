@@ -16,7 +16,8 @@ const ANIM_MS = 380;
 /**
  * The library: a glowing tree in the middle, bookshelves around it.
  * Spell Scrolls and Mana Scrolls open; a third, chained shelf is sealed for later.
- * Shelf → scroll unrolls into a menu → pick a spell → it zooms into a card where you invest XP.
+ * Shelf → scroll unrolls into a menu → pick a spell → the scroll unfurls further (wider and taller)
+ * and zooms into that spell's card, with its full description, where you invest XP.
  * Back folds everything up again in reverse; one more back returns to the island.
  */
 export function LibraryScene({ nav }: { nav: Nav }) {
@@ -201,7 +202,7 @@ export function LibraryScene({ nav }: { nav: Nav }) {
 
       {shelf && (
         <div className="scroll-layer" onClick={(e) => e.target === e.currentTarget && back()}>
-          <div className={`scroll${scrollClosing ? ' scroll--closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="scroll-title">
+          <div className={`scroll${scrollClosing ? ' scroll--closing' : ''}${selected && !cardClosing ? ' scroll--deep' : ''}`} role="dialog" aria-modal="true" aria-labelledby="scroll-title">
             <div className="scroll__roller" aria-hidden="true" />
             <div className="scroll__paper">
               {selected ? (
@@ -244,6 +245,7 @@ export function LibraryScene({ nav }: { nav: Nav }) {
                                 </span>
                               )}
                             </button>
+                            {el.available && open && <p className="element__blurb">{el.blurb}</p>}
                             {el.available && open && (
                               <ul className="upgrade-list">
                                 {spellsFor(el.id).map((u) => (
@@ -290,7 +292,10 @@ function UpgradeRow({ def, state, onOpen }: { def: UpgradeDef; state: GameState;
           {locked ? '🔒' : def.icon}
         </span>
         <span className="upgrade__body">
-          <span className="upgrade__name">{def.name}</span>
+          <span className="upgrade__name">
+            {def.name} <span className="role-chip">{def.role}</span>
+          </span>
+          <span className="upgrade__desc">{def.description}</span>
           <span className="upgrade__sub">
             {locked ? `Learn ${getUpgrade(def.requires!)?.name} first` : maxed ? 'Mastered' : cur.level === 0 ? 'Not learned' : `Level ${cur.level}`}
           </span>

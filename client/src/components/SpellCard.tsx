@@ -62,7 +62,18 @@ export function SpellCard({ id, onBack, closing }: { id: string; onBack: () => v
       <h3 id="spell-card-title" className="spell-card__name">
         {def.name}
       </h3>
+      <p className="spell-card__role">
+        <span className="role-chip">{def.role}</span>
+        {def.element && <span className="muted"> · {elementDef(def.element).name} spell</span>}
+        {def.kind === 'mana' && <span className="muted"> · Mana scroll</span>}
+      </p>
       <p className="spell-card__desc">{def.description}</p>
+      <div className="spell-card__effect">
+        <p className="spell-card__effect-title">
+          In battle <span className="muted">(battles are coming soon)</span>
+        </p>
+        <p className="spell-card__effect-text">{def.effect}</p>
+      </div>
 
       <div className="spell-card__level">
         {cur.level === 0 ? 'Not learned yet' : `Level ${cur.level}`} <span className="muted">/ {MAX_UPGRADE_LEVEL}</span>

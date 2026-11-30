@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
+import { HoldButton } from '../components/HoldButton';
 import { Hourglass } from '../components/Hourglass';
 import { ResultCard } from '../components/ResultCard';
 import { SessionSetup } from '../components/SessionSetup';
-import { Modal } from '../components/ui';
 import { WizardDefs, WizardSprite, type WizardMode } from '../components/WizardSprite';
+import { EARLY_END_REWARD_RATE, HOLD_TO_END_MS } from '../game/config';
 import { potionDef } from '../game/content';
-import { clock, duration } from '../game/format';
-import { primeAudio } from '../game/sound';
+import { clock } from '../game/format';
+import { playEndEarly, playHoldTick, playStart, primeAudio } from '../game/sound';
 import { newId, useGame, useNow } from '../game/store';
-import { breakRemainingMs, sessionProgress, studiedMinutes, type Station } from '../game/state';
+import { breakRemainingMs, isSessionDue, sessionProgress, studiedMinutes, type Station } from '../game/state';
+import { BASE_TITLE, useTabAlert } from '../game/tab';
 import type { Nav } from './nav';
 
 /** Where the wizard stands in each mode (scene units, at the feet). */
@@ -39,7 +41,6 @@ export function LabScene({ nav }: { nav: Nav }) {
 
   const [setupOpen, setSetupOpen] = useState(false);
   const [flipping, setFlipping] = useState(false);
-  const [confirmEnd, setConfirmEnd] = useState(false);
   const [cardVisible, setCardVisible] = useState(false);
 
   // When a session ends: let the potion pop out first, then show the rewards card.
@@ -47,11 +48,13 @@ export function LabScene({ nav }: { nav: Nav }) {
   const celebrating = !!result?.completed && !cardVisible;
   useEffect(() => {
     if (!resultId) return;
-    setConfirmEnd(false);
     setCardVisible(false);
     const t = setTimeout(() => setCardVisible(true), result?.completed ? CELEBRATE_MS : 0);
     return () => clearTimeout(t);
   }, [resultId]);
+
+  // Session over: highlight the browser tab until the player comes back to collect the rewards.
+  useTabAlert(result !== null, result?.completed ? '🧪 Session complete! Collect your rewards' : '⏹ Session ended', '🧪');
 
   // Focus-mode niceties: countdown in the tab title, and keep the screen awake while studying.
   useEffect(() => {
@@ -61,7 +64,7 @@ export function LabScene({ nav }: { nav: Nav }) {
   }, [session, now]);
   useEffect(() => {
     if (!session) {
-      document.title = 'Wizard Study';
+      if (!result) document.title = BASE_TITLE;
       return;
     }
     let lock: { release: () => Promise<void> } | null = null;
@@ -77,11 +80,19 @@ export function LabScene({ nav }: { nav: Nav }) {
 
   const start = (minutes: number) => {
     primeAudio();
+    if (state.settings.sound) playStart();
+    navigator.vibrate?.(60);
     setSetupOpen(false);
     const station: Station = Math.random() < 0.5 ? 'potion' : 'enchant';
     dispatch({ type: 'startSession', minutes, now: Date.now(), station, id: newId() });
     setFlipping(true);
     setTimeout(() => setFlipping(false), FLIP_MS);
+  };
+
+  const endEarly = () => {
+    if (!session) return;
+    if (state.settings.sound && !isSessionDue(session, Date.now())) playEndEarly();
+    dispatch({ type: 'endSessionEarly', now: Date.now() });
   };
 
   const progress = session ? sessionProgress(session, now) : 1;
@@ -275,9 +286,19 @@ export function LabScene({ nav }: { nav: Nav }) {
           <p className="focus-ui__caption">
             {flipping ? 'The hourglass turns…' : `${state.name ?? 'Your wizard'} is ${session.station === 'potion' ? 'brewing at the potion station' : 'enchanting at the enchantment station'}`}
           </p>
-          <button type="button" className="btn btn--quiet focus-ui__end" onClick={() => setConfirmEnd(true)}>
-            End session
-          </button>
+          <div className="focus-ui__end">
+            <HoldButton
+              holdMs={HOLD_TO_END_MS}
+              label="End session early: press and hold"
+              onComplete={endEarly}
+              onTick={(p) => state.settings.sound && playHoldTick(p)}
+            >
+              Hold to end session
+            </HoldButton>
+            <p id="hold-btn-hint" className="focus-ui__end-hint">
+              Ending early keeps only {Math.round(EARLY_END_REWARD_RATE * 100)}% of the XP and gold, with no potion or bonus.
+            </p>
+          </div>
         </div>
       )}
 
@@ -318,23 +339,6 @@ export function LabScene({ nav }: { nav: Nav }) {
       )}
 
       {setupOpen && <SessionSetup initial={state.settings.lastSessionMinutes} demo={state.settings.demoSpeed} onStart={start} onClose={() => setSetupOpen(false)} />}
-
-      {confirmEnd && session && (
-        <Modal title="End the session early?" onClose={() => setConfirmEnd(false)}>
-          <p>
-            You've studied <strong>{duration(Math.floor(studiedMinutes(session, now)))}</strong> of {duration(session.plannedMinutes)}. You keep the XP and gold for every full
-            minute, but you won't brew a potion or get the focus bonus.
-          </p>
-          <div className="modal__actions">
-            <button type="button" className="btn btn--ghost" onClick={() => dispatch({ type: 'endSessionEarly', now: Date.now() })}>
-              End session
-            </button>
-            <button type="button" className="btn btn--primary" onClick={() => setConfirmEnd(false)} autoFocus>
-              Keep studying
-            </button>
-          </div>
-        </Modal>
-      )}
 
       {result && cardVisible && (
         <ResultCard

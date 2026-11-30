@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { BREAK_MINUTES, SESSION_MAX_MINUTES, SESSION_MIN_MINUTES, SESSION_STEP_MINUTES } from '../game/config';
+import { BREAK_MINUTES, EARLY_END_REWARD_RATE, SESSION_MAX_MINUTES, SESSION_MIN_MINUTES, SESSION_STEP_MINUTES } from '../game/config';
 import { potionFor } from '../game/content';
 import { duration } from '../game/format';
 import { sessionRewards } from '../game/progression';
 import { Modal } from './ui';
 
 /**
- * The "Start session" pop-up: one slider for study time (up to 1.5 hours) and a start button.
+ * The "Start session" pop-up: one slider for study time (up to 2 hours) and a start button.
  * No spell choices here on purpose. You study first and decide what to level up afterwards.
  */
 export function SessionSetup({ initial, demo, onStart, onClose }: { initial: number; demo: boolean; onStart: (minutes: number) => void; onClose: () => void }) {
@@ -33,8 +33,8 @@ export function SessionSetup({ initial, demo, onStart, onClose }: { initial: num
       />
       <div className="slider__ticks" aria-hidden="true">
         <span>{SESSION_MIN_MINUTES} min</span>
-        <span>45 min</span>
-        <span>1 h 30</span>
+        <span>1 h</span>
+        <span>2 h</span>
       </div>
 
       <ul className="session-setup__info">
@@ -46,6 +46,9 @@ export function SessionSetup({ initial, demo, onStart, onClose }: { initial: num
         </li>
         <li>
           <span aria-hidden="true">☕</span> A {BREAK_MINUTES}-minute break follows. You can skip it.
+        </li>
+        <li>
+          <span aria-hidden="true">⏹</span> Ending early keeps only {Math.round(EARLY_END_REWARD_RATE * 100)}% of what you've earned
         </li>
       </ul>
       {demo && <p className="note">Demo speed is on: one minute passes every second.</p>}

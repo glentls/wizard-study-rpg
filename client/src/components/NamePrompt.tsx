@@ -1,14 +1,21 @@
 import { useState, type FormEvent } from 'react';
+import { NAME_MAX_LENGTH } from '../game/config';
+import { validateName } from '../game/names';
 import { Modal } from './ui';
 
 /** First-launch pop-up: "You're a wizard, ___!" */
 export function NamePrompt({ initial = '', onSubmit, onClose, title }: { initial?: string; onSubmit: (name: string) => void; onClose?: () => void; title?: string }) {
   const [name, setName] = useState(initial);
+  const [touched, setTouched] = useState(false);
   const trimmed = name.trim();
+  const check = validateName(name);
+  // Don't scold an empty box; explain only once the player has typed something or tried to submit.
+  const error = !check.ok && (touched || trimmed.length > 0) ? check.reason : null;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (trimmed) onSubmit(trimmed);
+    setTouched(true);
+    if (check.ok) onSubmit(check.name);
   };
 
   return (
@@ -22,7 +29,7 @@ export function NamePrompt({ initial = '', onSubmit, onClose, title }: { initial
             <>
               You're a wizard,
               <br />
-              <span className="name-prompt__name">{trimmed || '...'}</span>!
+              <span className="name-prompt__name">{check.ok ? check.name : '...'}</span>!
             </>
           )}
         </h2>
@@ -31,20 +38,27 @@ export function NamePrompt({ initial = '', onSubmit, onClose, title }: { initial
           <input
             className="input"
             value={name}
-            maxLength={24}
+            maxLength={NAME_MAX_LENGTH}
             autoFocus
             autoComplete="nickname"
             placeholder="Enter your name"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'name-error' : undefined}
             onChange={(e) => setName(e.target.value)}
           />
         </label>
+        {error && (
+          <p id="name-error" className="field__error" role="alert">
+            {error}
+          </p>
+        )}
         <div className="modal__actions">
           {onClose && (
             <button type="button" className="btn btn--ghost" onClick={onClose}>
               Cancel
             </button>
           )}
-          <button type="submit" className="btn btn--primary" disabled={!trimmed}>
+          <button type="submit" className="btn btn--primary" disabled={!check.ok}>
             {onClose ? 'Save' : 'Begin my journey'}
           </button>
         </div>

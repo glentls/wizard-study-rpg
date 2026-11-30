@@ -26,14 +26,14 @@ npm run build      # static build in client/dist, which you can host anywhere
 | Island has the **Laboratory** (study) and the **Library** (spells). The portal is disabled, "under construction" | The portal is greyed out with a sign. Tapping it shows a toast |
 | Level and gold at the top of every page **except the study screen** (focus mode) | `Hud` shows level + XP bar, gold, XP to invest, a break timer and the profile button. It is hidden while studying |
 | Lab: circular table with a giant hourglass, a potion station and an enchantment station. The character idles and looks around | `LabScene` |
-| "Start session" opens a pop-up with a **study-time slider, max 1.5 hours** | `SessionSetup`: 5–90 min in 5-minute steps. It remembers your last choice |
+| "Start session" opens a pop-up with a **study-time slider** (max raised to **2 hours** in round 2) | `SessionSetup`: 5–120 min in 5-minute steps. It remembers your last choice |
 | **No decisions before studying.** Study first, choose upgrades afterwards | The pop-up has only the slider and Start. Rewards are allocated later in the Library |
-| On start, the **hourglass flips** and the sand falls for the whole session while the wizard works at a station | Countdown on top, nothing else on screen. "End session" is tucked at the bottom |
+| On start, the **hourglass flips** and the sand falls for the whole session while the wizard works at a station | Countdown on top, nothing else on screen. A start chime plays. "Hold to end session" is tucked at the bottom and must be held for 1.5 s, so a stray tap can't end it |
 | When it ends: celebrate, a **potion pops out**, then a summary with time studied, **XP and gold** | The potion type depends on session length. The rewards card shows any level up |
 | **10-minute break that you can skip**, like a workout app | The wizard sips tea. Skip it, start the next session, or go spend XP while the break timer runs in the HUD |
 | Library: tree in the middle, shelves around it: **Spell Scrolls**, **Mana Scrolls**, and one **unavailable** | Two shelves open. A third, chained shelf is "Sealed" |
 | Scroll unrolls into a menu. **Two elements to start**, the rest faded | Fire and Water are playable. Earth, Air, Lightning and Shadow are shown faded and sealed |
-| Tap a spell: it zooms in with **name, level and XP bar** | `SpellCard` |
+| Tap a spell: it zooms in with **name, level and XP bar** | `SpellCard`. The scroll unfurls further (wider and taller) as you go deeper, and shows the spell's role, description and planned battle effect |
 | **"Invest 1"** and **"Invest max"** (all your points, or just enough to reach the next level). After a level up the bar resets to empty so you can keep pressing | Exactly that. Each level costs 1.5× more than the last, up to level 10 |
 | Back folds the scroll up. Back again returns to the island | Each Back reverses one step. Esc works too |
 | Profile with stats ("how many hours"), change nickname, settings | Hours studied, sessions, streak, longest session, last 7 days, potion collection, recent sessions, sound / notifications / demo speed |
@@ -41,23 +41,31 @@ npm run build      # static build in client/dist, which you can host anywhere
 
 **Not in the MVP** (the meeting moved these to later): combat (PvE/PvP), multiplayer and shared tables, accounts and cloud saves, skins and trading, and a use for gold. Gold is collected now so it can buy cosmetics later.
 
+**Round 2 additions** (multiplayer studying, wizard factions, public leaderboards) need a backend. The plan for building them is in [docs/round-2-backend-plan.md](docs/round-2-backend-plan.md).
+
 ## Game rules
 
 All numbers live in [client/src/game/config.ts](client/src/game/config.ts) and [client/src/game/content.ts](client/src/game/content.ts).
 
 - **XP:** 1 per minute studied, plus a **20% focus bonus** for finishing the session you planned.
 - **Gold:** 1 per 2 minutes, plus 5 for finishing.
-- **Ending early:** you keep XP and gold for every full minute, but get no bonus and no potion.
+- **Ending early:** you keep **half** the XP and gold for every full minute (rounded down), with no bonus and no potion.
 - **Wizard level** comes from lifetime XP. Spending XP in the library never lowers it. Going from level L to L+1 needs 50 + 25×(L−1) XP.
 - **Spells:** within each element, a spell unlocks once the previous one is learned (level 1).
-- **Potions:** under 25 min → Minor Focus Draught, 25+ → Focus Elixir, 60+ → Elixir of Clarity, 90 → Grand Elixir of Wisdom.
-- **Timer:** based on timestamps, not ticks. Refreshing, closing the tab or sleeping the laptop never loses time. A session that ended while the app was closed is credited at its scheduled end, and the rewards are waiting when you come back.
+- **Potions:** under 25 min → Minor Focus Draught, 25+ → Focus Elixir, 60+ → Elixir of Clarity, 90+ → Grand Elixir of Wisdom.
+- **Timer:** based on timestamps, not ticks. Refreshing or closing the tab never loses time. A session that ended while the app was closed is credited at its scheduled end, and the rewards are waiting when you come back.
+- **Clock guard:** changing the device clock doesn't speed up a session. While the app is open, the wall clock is checked against the browser's monotonic clock every tick and any jump is removed. Each session is also anchored to the host server's clock (the `Date` header of a tiny HEAD request), which has the final say before rewards are paid. That catches a clock changed while the app was closed, and gives back real time a sleeping laptop might otherwise lose. Offline, only the on-device check applies.
+- **Names:** 2–24 characters (letters, numbers, spaces, `' . _ -`), checked against an offensive-word list that also catches l33t spellings, accents and spacing tricks ([client/src/game/names.ts](client/src/game/names.ts)).
+- **Demo speed** sessions still pay rewards (for pitching) but are left out of every stat on the profile page.
+- **Save repair:** loading a save cross-checks it against its own session history: spell levels are capped and must be affordable, XP, gold and potions can't exceed what the sessions earned, sessions can't exceed 2 hours or overlap, and a "real-time" session that finished faster than real time is marked as demo.
 
 | Session | XP | Gold | Potion |
 |---|---|---|---|
 | 25 min | 30 | 17 | Focus Elixir |
 | 60 min | 72 | 35 | Elixir of Clarity |
 | 90 min | 108 | 50 | Grand Elixir of Wisdom |
+| 120 min | 144 | 65 | Grand Elixir of Wisdom |
+| 45 min, ended at 20 | 10 | 5 | none |
 
 ## Code map
 

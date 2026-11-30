@@ -292,8 +292,26 @@ button { font: inherit; color: inherit; }
   font-size: clamp(2.8rem, 11vw, 5.5rem); line-height: 1; color: #fff7d6; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.7); animation: fade-in 1s both;
 }
 .focus-ui__caption { margin: 8px 16px 0; padding: 4px 14px; border-radius: 999px; background: rgba(10, 7, 24, 0.65); color: #d8d0f5; font-weight: 600; text-align: center; animation: fade-in 1s 0.3s both; }
-.focus-ui__end { pointer-events: auto; margin-top: auto; margin-bottom: max(20px, env(safe-area-inset-bottom)); opacity: 0.6; }
-.focus-ui__end:hover, .focus-ui__end:focus-visible { opacity: 1; }
+.focus-ui__end { pointer-events: auto; margin-top: auto; margin-bottom: max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 16px; }
+.focus-ui__end-hint { margin: 0; font-size: 0.8rem; color: var(--muted); text-align: center; opacity: 0.75; max-width: 34ch; }
+
+/* hold-to-end button: a fill sweeps across while held, and drains away if released early */
+.hold-btn {
+  position: relative; overflow: hidden; isolation: isolate; border-radius: 999px; padding: 0.65em 1.4em;
+  border: 2px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); color: var(--muted);
+  font-weight: 700; cursor: pointer; opacity: 0.7; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  touch-action: none; transition: opacity 0.15s, border-color 0.15s, transform 0.12s;
+}
+.hold-btn:hover, .hold-btn:focus-visible, .hold-btn--holding { opacity: 1; border-color: rgba(252, 165, 165, 0.7); color: #fff; }
+.hold-btn--holding { transform: scale(0.97); }
+.hold-btn__fill {
+  position: absolute; inset: 0; z-index: -1; transform-origin: left center; transform: scaleX(var(--hold, 0));
+  background: linear-gradient(90deg, rgba(185, 28, 28, 0.55), rgba(239, 68, 68, 0.85));
+  transition: transform 0.25s ease-out;
+}
+.hold-btn--holding .hold-btn__fill { transition: none; }
+.hold-btn__label[data-nudge] { display: inline-block; animation: nudge 0.4s ease; }
+@keyframes nudge { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 
 .celebrate { position: absolute; top: max(14px, 3vh); left: 0; right: 0; z-index: 5; text-align: center; pointer-events: none; }
 .celebrate__title {
@@ -334,6 +352,8 @@ button { font: inherit; color: inherit; }
 .field__label { display: block; font-weight: 700; margin-bottom: 6px; }
 .input { width: 100%; font: inherit; font-size: 1.1rem; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--ink-soft); background: #fffaf0; color: var(--ink); }
 .input:focus { outline: 3px solid var(--gold); outline-offset: 1px; }
+.input[aria-invalid] { border-color: var(--danger); }
+.field__error { margin: -2px 0 8px; font-size: 0.85rem; font-weight: 700; color: var(--danger); }
 .name-prompt__hat { font-size: 3rem; text-align: center; animation: bob 3s ease-in-out infinite; }
 .name-prompt__name { color: #6b21a8; }
 .name-prompt .modal__title { font-size: 1.6rem; }
@@ -358,12 +378,19 @@ button { font: inherit; color: inherit; }
 .reward--gold { animation-delay: 0.15s; }
 .reward__icon { font-size: 1.6rem; grid-row: span 2; }
 .reward__value { font-size: 1.3rem; font-weight: 800; }
-.reward__note { font-size: 0.8rem; color: var(--ink-soft); }
+.reward__note { grid-column: 2; font-size: 0.8rem; color: var(--ink-soft); }
+.reward__note--penalty { color: var(--danger); font-weight: 700; }
 .level-up { font-family: var(--display); font-weight: 700; font-size: 1.15rem; color: #7c2d12; background: linear-gradient(90deg, transparent, rgba(245, 196, 81, 0.5), transparent); padding: 6px; animation: celebrate 0.6s 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 
 /* ------------------------------------------------------------------ library scroll */
 .scroll-layer { position: absolute; inset: var(--hud-h) 0 0 0; z-index: 10; display: grid; place-items: center; padding: 12px; background: rgba(10, 5, 2, 0.5); animation: fade-in 0.3s both; }
-.scroll { width: min(520px, 100%); max-height: calc(100dvh - var(--hud-h) - 24px); display: flex; flex-direction: column; transform-origin: center; animation: unroll 0.42s cubic-bezier(0.3, 1.1, 0.4, 1) both; filter: drop-shadow(0 20px 30px rgba(0, 0, 0, 0.6)); }
+.scroll { width: min(520px, 100%); max-height: calc(100dvh - var(--hud-h) - 24px); display: flex; flex-direction: column; transform-origin: center; animation: unroll 0.42s cubic-bezier(0.3, 1.1, 0.4, 1) both; filter: drop-shadow(0 20px 30px rgba(0, 0, 0, 0.6)); transition: width 0.45s cubic-bezier(0.3, 1.1, 0.4, 1); }
+/* Going deeper (opening one spell) unfurls the scroll further: wider, taller, rollers spinning apart. */
+.scroll--deep { width: min(660px, 100%); }
+.scroll--deep .scroll__roller:first-child { animation: roller-up 0.45s ease-out; }
+.scroll--deep .scroll__roller:last-child { animation: roller-down 0.45s ease-out; }
+@keyframes roller-up { 40% { transform: translateY(-10px) rotate(-1deg); } }
+@keyframes roller-down { 40% { transform: translateY(10px) rotate(1deg); } }
 .scroll--closing { animation: rollup 0.38s ease-in both; }
 @keyframes unroll { from { transform: scaleY(0.05); } }
 @keyframes rollup { to { transform: scaleY(0.05); opacity: 0.6; } }
@@ -376,6 +403,8 @@ button { font: inherit; color: inherit; }
   background: radial-gradient(ellipse at 30% 20%, #fbf1d9, transparent 60%), linear-gradient(180deg, var(--parchment), var(--parchment-2));
   color: var(--ink); box-shadow: inset 0 0 30px rgba(160, 120, 74, 0.4);
 }
+.scroll__paper { transition: min-height 0.45s cubic-bezier(0.3, 1.1, 0.4, 1), padding 0.45s; }
+.scroll--deep .scroll__paper { min-height: min(620px, calc(100dvh - var(--hud-h) - 70px)); padding: 18px 28px 24px; }
 .scroll__paper > * { animation: fade-in 0.3s 0.2s both; }
 .scroll__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .scroll__title { margin: 0; font-family: var(--display); font-size: 1.4rem; text-align: center; flex: 1; }
@@ -390,6 +419,7 @@ button { font: inherit; color: inherit; }
 .element__meta { font-size: 0.85rem; color: var(--ink-soft); font-weight: 700; }
 .element__chev { transition: transform 0.25s; }
 .element__chev--open { transform: rotate(180deg); }
+.element__blurb { margin: -4px 14px 4px; font-size: 0.85rem; font-style: italic; color: var(--ink-soft); }
 .upgrade-list { padding: 0 8px 8px; animation: dropdown 0.3s ease both; }
 .upgrade-list--flat { padding: 0; }
 @keyframes dropdown { from { opacity: 0; transform: translateY(-8px); } }
@@ -400,6 +430,8 @@ button { font: inherit; color: inherit; }
 .upgrade__body { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .upgrade__name { font-weight: 800; }
 .upgrade__sub { font-size: 0.8rem; color: var(--ink-soft); }
+.upgrade__desc { font-size: 0.8rem; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.role-chip { display: inline-block; vertical-align: 1px; padding: 1px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink); background: color-mix(in srgb, var(--el, #60a5fa) 30%, #fffaf0); border: 1px solid color-mix(in srgb, var(--el, #60a5fa) 60%, var(--ink-soft)); }
 .upgrade__lvl { font-family: var(--display); font-weight: 700; color: #6b21a8; }
 
 /* spell card */
@@ -418,7 +450,13 @@ button { font: inherit; color: inherit; }
 .spell-card__levelup { position: absolute; top: 60px; z-index: 2; text-shadow: 0 0 12px #fff, 0 0 4px #fff; margin: 0; font-family: var(--display); font-weight: 700; font-size: 1.5rem; color: #7c2d12; pointer-events: none; animation: levelup 1.8s ease-out both; }
 @keyframes levelup { 0% { transform: translateY(10px) scale(0.6); opacity: 0; } 25% { transform: translateY(-10px) scale(1.15); opacity: 1; } 100% { transform: translateY(-50px); opacity: 0; } }
 .spell-card__name { margin: 0; font-family: var(--display); font-size: 1.6rem; }
-.spell-card__desc { margin: 4px 0 10px; color: var(--ink-soft); max-width: 36ch; }
+.spell-card__role { margin: 4px 0 2px; font-size: 0.9rem; }
+.spell-card__role .muted { color: var(--ink-soft); }
+.spell-card__desc { margin: 4px 0 10px; color: var(--ink-soft); max-width: 42ch; font-style: italic; }
+.spell-card__effect { width: 100%; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; text-align: left; background: rgba(59, 36, 22, 0.07); border-left: 4px solid var(--el); }
+.spell-card__effect-title { margin: 0 0 2px; font-family: var(--display); font-weight: 700; font-size: 0.95rem; }
+.spell-card__effect-title .muted { font-family: var(--body); font-weight: 600; font-size: 0.75rem; color: var(--ink-soft); }
+.spell-card__effect-text { margin: 0; }
 .spell-card__level { font-family: var(--display); font-weight: 700; font-size: 1.15rem; margin-bottom: 6px; }
 .spell-card__level .muted { color: var(--ink-soft); }
 .spell-card .bar { width: 100%; height: 16px; }
@@ -441,6 +479,7 @@ button { font: inherit; color: inherit; }
 .profile-head__name { margin: 0; font-family: var(--display); font-size: 1.8rem; overflow-wrap: anywhere; }
 .profile-head__info p { margin: 2px 0 6px; }
 .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.stats-note { margin: -4px 4px 0; }
 .stat { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 14px 10px; }
 .stat__icon { font-size: 1.5rem; }
 .stat__value { font-family: var(--display); font-size: 1.5rem; font-weight: 700; }

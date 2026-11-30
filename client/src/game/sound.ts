@@ -11,17 +11,42 @@ function audio(): AudioContext | null {
   }
 }
 
-function tone(ac: AudioContext, freq: number, start: number, length: number, gain = 0.12) {
+function tone(ac: AudioContext, freq: number, start: number, length: number, gain = 0.12, type: OscillatorType = 'sine', glideTo?: number) {
   const osc = ac.createOscillator();
   const g = ac.createGain();
-  osc.type = 'sine';
-  osc.frequency.value = freq;
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, start);
+  if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, start + length);
   g.gain.setValueAtTime(0, start);
   g.gain.linearRampToValueAtTime(gain, start + 0.02);
   g.gain.exponentialRampToValueAtTime(0.0001, start + length);
   osc.connect(g).connect(ac.destination);
   osc.start(start);
   osc.stop(start + length + 0.05);
+}
+
+/** Played when a study session starts: the hourglass turning over, then a soft bell. */
+export function playStart() {
+  const ac = audio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  tone(ac, 220, t, 0.5, 0.07, 'triangle', 440); // the whoosh of the flip
+  [392, 587.33].forEach((f, i) => tone(ac, f, t + 0.55 + i * 0.16, 1.1, 0.1));
+}
+
+/** Played when a session is ended early with the hold button: a falling, muted pair. */
+export function playEndEarly() {
+  const ac = audio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  [440, 329.63].forEach((f, i) => tone(ac, f, t + i * 0.2, 0.6, 0.09, 'triangle'));
+}
+
+/** Rising tick while the end button is held. `p` is 0..1 hold progress. */
+export function playHoldTick(p: number) {
+  const ac = audio();
+  if (!ac) return;
+  tone(ac, 300 + p * 500, ac.currentTime, 0.08, 0.03, 'square');
 }
 
 /** Played when a study session finishes. */

@@ -1,5 +1,15 @@
-import { BREAK_MINUTES, DEMO_SPEED, MAX_UPGRADE_LEVEL, SESSION_DEFAULT_MINUTES, SESSION_MAX_MINUTES, SESSION_MIN_MINUTES } from './config';
+import {
+  BREAK_MINUTES,
+  CLOCK_JUMP_TOLERANCE_MS,
+  DEMO_SPEED,
+  MAX_UPGRADE_LEVEL,
+  SERVER_CLOCK_TOLERANCE_MS,
+  SESSION_DEFAULT_MINUTES,
+  SESSION_MAX_MINUTES,
+  SESSION_MIN_MINUTES,
+} from './config';
 import { elementDef, getUpgrade, potionFor, type PotionId } from './content';
+import { validateName } from './names';
 import { levelFromXp, sessionRewards, upgradeCost } from './progression';
 
 export type Station = 'potion' | 'enchant';
@@ -11,6 +21,11 @@ export interface ActiveSession {
   /** Time multiplier frozen at start (1 normally, 60 in demo mode). */
   speed: number;
   station: Station;
+  /**
+   * The server's clock at the moment the session started, when it could be fetched.
+   * Lets the game check elapsed time against a clock the player can't change.
+   */
+  serverStartedAt: number | null;
 }
 
 export interface SessionRecord {
@@ -24,6 +39,8 @@ export interface SessionRecord {
   bonusXp: number;
   gold: number;
   potion: PotionId | null;
+  /** 1 for real time, DEMO_SPEED for demo sessions. Demo sessions are left out of the stats. */
+  speed: number;
 }
 
 export interface SessionResult extends SessionRecord {
@@ -111,6 +128,32 @@ export function isSessionDue(s: ActiveSession, now: number): boolean {
 }
 
 /** Break time left, in break minutes (so demo mode shows 10:00 counting down, not 0:10). */
+/** Real milliseconds the session has been running, by the device clock. */
+export function localElapsedMs(s: ActiveSession, now: number): number {
+  return now - s.startedAt;
+}
+
+/**
+ * Clock guard (device side). Compares how far the wall clock moved with how far the monotonic
+ * clock moved since the last check. Returns how much the wall clock jumped beyond real time
+ * (negative if it was moved back), or 0 if the two agree.
+ */
+export function detectClockJump(prev: { wall: number; mono: number }, next: { wall: number; mono: number }, tolerance = CLOCK_JUMP_TOLERANCE_MS): number {
+  const jump = next.wall - prev.wall - (next.mono - prev.mono);
+  return Math.abs(jump) > tolerance ? jump : 0;
+}
+
+/**
+ * Clock guard (server side). How far the session's device-clock elapsed time is ahead of the
+ * server-clock elapsed time. Positive means the device clock was moved forward. 0 when they agree
+ * or when the session has no server anchor.
+ */
+export function serverClockCorrection(s: ActiveSession, localNow: number, serverNow: number, tolerance = SERVER_CLOCK_TOLERANCE_MS): number {
+  if (s.serverStartedAt === null) return 0;
+  const diff = localElapsedMs(s, localNow) - (serverNow - s.serverStartedAt);
+  return Math.abs(diff) > tolerance ? Math.round(diff) : 0;
+}
+
 export function breakRemainingMs(state: GameState, now: number): number {
   return state.breakEndsAt === null ? 0 : Math.max(0, state.breakEndsAt - now) * state.breakSpeed;
 }
@@ -153,6 +196,9 @@ export type GameAction =
   | { type: 'startSession'; minutes: number; now: number; station: Station; id: string }
   | { type: 'completeSession'; now: number }
   | { type: 'endSessionEarly'; now: number }
+  /** Remove `ms` of clock-change time from the running session (negative gives time back). */
+  | { type: 'shiftSessionClock'; id: string; ms: number }
+  | { type: 'anchorSession'; id: string; serverStartedAt: number }
   | { type: 'acknowledgeResult'; takeBreak: boolean; now: number }
   | { type: 'skipBreak' }
   | { type: 'invest'; id: string; amount: number | 'max' }
@@ -183,6 +229,7 @@ function finishSession(state: GameState, endedAt: number, completed: boolean): G
     bonusXp: rewards.bonusXp,
     gold: rewards.gold,
     potion,
+    speed: s.speed,
   };
   return {
     ...state,
@@ -212,8 +259,8 @@ function invest(state: GameState, id: string, amount: number | 'max'): GameState
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'setName': {
-      const name = action.name.trim().slice(0, 24);
-      return name ? { ...state, name } : state;
+      const check = validateName(action.name);
+      return check.ok ? { ...state, name: check.name } : state;
     }
     case 'startSession': {
       if (state.activeSession || state.pendingResult) return state;
@@ -222,7 +269,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         breakEndsAt: null,
-        activeSession: { id: action.id, startedAt: action.now, plannedMinutes: minutes, speed, station: action.station },
+        activeSession: { id: action.id, startedAt: action.now, plannedMinutes: minutes, speed, station: action.station, serverStartedAt: null },
         settings: { ...state.settings, lastSessionMinutes: minutes },
       };
     }
@@ -237,6 +284,17 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (!s) return state;
       if (isSessionDue(s, action.now)) return finishSession(state, sessionEndsAt(s), true);
       return finishSession(state, action.now, false);
+    }
+    case 'shiftSessionClock': {
+      const s = state.activeSession;
+      if (!s || s.id !== action.id || !Number.isFinite(action.ms) || action.ms === 0) return state;
+      // Moving the start later removes the jumped time from the session; moving it earlier gives time back.
+      return { ...state, activeSession: { ...s, startedAt: Math.max(0, s.startedAt + action.ms) } };
+    }
+    case 'anchorSession': {
+      const s = state.activeSession;
+      if (!s || s.id !== action.id || s.serverStartedAt !== null || !Number.isFinite(action.serverStartedAt)) return state;
+      return { ...state, activeSession: { ...s, serverStartedAt: action.serverStartedAt } };
     }
     case 'acknowledgeResult': {
       if (!state.pendingResult) return state;
@@ -276,6 +334,8 @@ export interface Stats {
   streakDays: number;
   spellsLearned: number;
   potionsBrewed: number;
+  /** Sessions left out of the stats because they ran at demo speed. */
+  demoSessions: number;
   last7Days: { key: string; label: string; minutes: number }[];
 }
 
@@ -284,7 +344,13 @@ export function computeStats(state: GameState, now: number): Stats {
   let totalMinutes = 0;
   let longestSession = 0;
   let sessionsCompleted = 0;
+  let demoSessions = 0;
   for (const s of state.sessions) {
+    // Demo-speed sessions are for showing the game off, not real study, so they don't count.
+    if (s.speed !== 1) {
+      demoSessions += 1;
+      continue;
+    }
     totalMinutes += s.minutes;
     longestSession = Math.max(longestSession, s.minutes);
     if (s.completed) sessionsCompleted += 1;
@@ -314,5 +380,5 @@ export function computeStats(state: GameState, now: number): Stats {
   const spellsLearned = Object.entries(state.upgrades).filter(([id, u]) => u.level > 0 && getUpgrade(id)?.kind === 'spell').length;
   const potionsBrewed = Object.values(state.potions).reduce((a, b) => a + (b ?? 0), 0);
 
-  return { totalMinutes, sessionsCompleted, longestSession, streakDays, spellsLearned, potionsBrewed, last7Days };
+  return { totalMinutes, sessionsCompleted, longestSession, streakDays, spellsLearned, potionsBrewed, demoSessions, last7Days };
 }

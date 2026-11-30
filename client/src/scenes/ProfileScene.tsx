@@ -78,6 +78,11 @@ export function ProfileScene({ nav }: { nav: Nav }) {
           <Stat label="Spells learned" value={String(stats.spellsLearned)} icon="📜" />
           <Stat label="Gold" value={String(state.gold)} icon="🪙" />
         </section>
+        {stats.demoSessions > 0 && (
+          <p className="small muted stats-note">
+            {stats.demoSessions} demo-speed {stats.demoSessions === 1 ? 'session is' : 'sessions are'} left out of these stats, since they weren't real study time.
+          </p>
+        )}
 
         <section className="card">
           <h2 className="card__title">Last 7 days</h2>
@@ -124,6 +129,7 @@ export function ProfileScene({ nav }: { nav: Nav }) {
                   <span>
                     {duration(s.minutes)}
                     {!s.completed && <span className="muted"> (ended early)</span>}
+                    {s.speed !== 1 && <span className="muted"> (demo)</span>}
                   </span>
                   <span className="history__xp">+{s.xp} XP</span>
                 </li>
@@ -143,7 +149,7 @@ export function ProfileScene({ nav }: { nav: Nav }) {
           />
           <Toggle
             label="Demo speed"
-            hint="One minute passes every second, so you can show the whole loop quickly. Applies to the next session or break."
+            hint="One minute passes every second, so you can show the whole loop quickly. Applies to the next session or break. Demo sessions don't count towards your study stats."
             checked={state.settings.demoSpeed}
             onChange={(v) => dispatch({ type: 'updateSettings', settings: { demoSpeed: v } })}
           />

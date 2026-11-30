@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { SAVE_KEY } from './config';
 import { playBreakOver, playComplete } from './sound';
-import { gameReducer, isSessionDue, sessionEndsAt, type GameAction, type GameState } from './state';
+import { duration } from './format';
+import { fetchServerNow } from './serverTime';
+import { detectClockJump, gameReducer, isSessionDue, serverClockCorrection, sessionEndsAt, type GameAction, type GameState } from './state';
 import { loadState, sanitizeState, saveState } from './storage';
 
 interface Toast {
@@ -57,27 +59,125 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  // Finish the session when its time is up. Time is computed from timestamps, so a refresh,
-  // a sleeping laptop or a closed tab never loses or double-counts study time.
-  const session = state.activeSession;
+  // Finish the session when its time is up. Time is computed from timestamps, so a refresh or a
+  // closed tab never loses or double-counts study time. Two clock guards stop a changed device
+  // clock from finishing a session early:
+  //  1. While the app is open, the wall clock is compared with the monotonic clock every tick.
+  //     A jump is removed from the session straight away.
+  //  2. The session is anchored to the host server's clock at the start. Before it is credited
+  //     (and after any jump, or when the tab comes back), the server clock has the final say,
+  //     which also catches a clock changed while the app was closed, and gives back real time
+  //     lost to a sleeping laptop. Offline, guard 1 is all there is.
+  const sessionId = state.activeSession?.id;
   useEffect(() => {
-    if (!session) return;
-    const check = () => {
+    if (!sessionId) return;
+    let cancelled = false;
+    let inflight: Promise<number | null> | null = null;
+    let completing = false;
+    let lastVerify = 0;
+    let jumpedMs = 0; // removed by the device guard since the last server check
+    let last = { wall: Date.now(), mono: performance.now() };
+    const current = () => {
+      const s = stateRef.current.activeSession;
+      return s && s.id === sessionId ? s : null;
+    };
+    const tellIfRemoved = (removedMs: number) => {
+      if (removedMs > 60_000) toast(`Your device clock jumped, so ${duration(removedMs / 60_000)} didn't count towards this session.`);
+    };
+
+    // Only anchor sessions this page has watched from the start; an older session's elapsed time can't be trusted.
+    const canAnchor = Date.now() - (current()?.startedAt ?? 0) < 10_000;
+    const anchor = () => {
+      const s = current();
+      if (!canAnchor || !s || s.serverStartedAt !== null) return;
+      void fetchServerNow().then((serverNow) => {
+        const cur = current();
+        if (cancelled || serverNow === null || !cur) return;
+        dispatch({ type: 'anchorSession', id: cur.id, serverStartedAt: serverNow - (Date.now() - cur.startedAt) });
+      });
+    };
+
+    /**
+     * Lets the server clock correct the session. Resolves to the ms it removed (negative = gave back),
+     * or null if it couldn't check. Tells the player when time ended up not counting.
+     */
+    const verify = (): Promise<number | null> => {
+      if (inflight) return inflight;
+      const s = current();
+      if (!s || s.serverStartedAt === null) return Promise.resolve(null);
+      lastVerify = Date.now();
+      inflight = fetchServerNow().then((serverNow) => {
+        inflight = null;
+        const cur = current();
+        if (cancelled || serverNow === null || !cur) return null;
+        const ms = serverClockCorrection(cur, Date.now(), serverNow);
+        if (ms !== 0) dispatch({ type: 'shiftSessionClock', id: cur.id, ms });
+        tellIfRemoved(jumpedMs + ms);
+        jumpedMs = 0;
+        return ms;
+      });
+      return inflight;
+    };
+
+    const finish = () => {
+      const s = current();
       const now = Date.now();
-      if (!isSessionDue(session, now)) return;
-      const live = now - sessionEndsAt(session) < 10_000; // don't chime for sessions that ended while the app was closed
-      if (live && stateRef.current.settings.sound) playComplete();
-      if (live) notify('Session complete! 🧪', 'Your potion is ready. Come collect your rewards.', stateRef.current.settings.notifications);
+      if (cancelled || !s || !isSessionDue(s, now)) return;
+      const live = now - sessionEndsAt(s) < 10_000; // don't chime for sessions that ended while the app was closed
+      if (live) {
+        if (stateRef.current.settings.sound) playComplete();
+        navigator.vibrate?.([180, 90, 180]);
+        notify('Session complete! 🧪', 'Your potion is ready. Come collect your rewards.', stateRef.current.settings.notifications);
+      }
       dispatch({ type: 'completeSession', now });
     };
-    check();
-    const timer = setInterval(check, 250);
-    document.addEventListener('visibilitychange', check);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', check);
+
+    const tick = () => {
+      const s = current();
+      if (!s || completing) return;
+      const now = Date.now();
+      const mono = performance.now();
+      const jump = detectClockJump(last, { wall: now, mono });
+      last = { wall: now, mono };
+      if (jump !== 0) {
+        dispatch({ type: 'shiftSessionClock', id: s.id, ms: jump });
+        jumpedMs += jump;
+        void verify().then((fix) => {
+          if (fix === null) {
+            tellIfRemoved(jumpedMs); // offline: the device guard's correction stands
+            jumpedMs = 0;
+          }
+        });
+        return; // judge "is it due?" on the next tick, once the shift has landed
+      }
+      if (!isSessionDue(s, now)) return;
+      if (s.serverStartedAt === null) return finish();
+      completing = true;
+      void verify().then((fix) => {
+        completing = false;
+        // Corrected by the server: the next tick decides again with the fixed start time.
+        if (!fix) finish();
+      });
     };
-  }, [session]);
+
+    const onVisible = () => {
+      tick();
+      if (document.visibilityState === 'visible' && Date.now() - lastVerify > 15_000) void verify();
+    };
+
+    anchor();
+    void verify();
+    tick();
+    const timer = setInterval(tick, 250);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', anchor);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', anchor);
+    };
+  }, [sessionId, toast]);
 
   // End the break when its timer runs out.
   const breakEndsAt = state.breakEndsAt;
