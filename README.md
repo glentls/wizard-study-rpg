@@ -83,3 +83,43 @@ client/test/       vitest tests for the game rules
 ## The `server/` folder
 
 `server/` holds an earlier prototype: an Express + SQLite backend with accounts, server-side timers and combat. The meeting decided the MVP doesn't need a backend yet, so nothing uses it now and the root scripts only run the client. It is kept as reference for when multiplayer, cloud saves and battles come in (`npm run legacy:server:test` still runs its tests).
+
+## Publishing on itch.io (Game Off 2026)
+
+The game is published on itch.io as **Focus pocus**: <https://zackyyyz.itch.io/focuspocus>. The page is still a **Draft**, so it's hidden from the public. To share it before launch, use the secret link in the project's itch.io dashboard. That link is not stored in this repo on purpose.
+
+**Deadline: Wed 2 Dec 2026, 5:37 am Singapore time.**
+
+### How the current build was made
+
+1. **Build.** From `main` (the "MPV2" commit from 12 Nov), run `npm run build`. Vite writes plain static files to `client/dist`: one `index.html`, one JS file and one CSS file. The build already uses relative paths, so it works inside itch.io's embedded page.
+2. **Zip.** Zip the *contents* of `client/dist` into `WizardStudy-web.zip` (about 96 KB), with `index.html` at the top level of the zip. That is what itch.io needs.
+   - Do **not** upload the GitHub source zip (about 186 KB). itch.io can't run it. The file size is the quickest way to tell the two apart.
+3. **itch.io project settings:**
+
+   | Setting | Value |
+   |---|---|
+   | Title / URL | Focus pocus / `/focuspocus` |
+   | Kind of project | HTML (played in the browser) |
+   | Release status | In development |
+   | Pricing | No payments |
+   | Embed size | 400 × 720, mobile friendly, fullscreen button on |
+   | Description | What the game is, a tip for testers to turn on **Demo speed**, and credits to Zack, Glen and Chong |
+   | AI disclosure | Yes → Code |
+   | Visibility | Draft (for now) |
+
+4. **Upload.** Upload `WizardStudy-web.zip` and tick **"This file will be played in the browser"**.
+5. **Test.** Click *Save & view page* and check the embed: the title screen loads, tapping zooms into the island, and the name prompt appears.
+
+### Updating the build
+
+When new changes are pushed: rebuild (`npm run build`), zip `client/dist` again as above, **delete the old zip** on itch.io, upload the new one, then tick **"played in the browser"** again (itch.io doesn't keep that tick for a new file).
+
+### Still to do before the deadline
+
+- [ ] Upload a **cover image (630 × 500)**. itch.io needs one before the page can go public.
+- [ ] Add **3–5 screenshots**.
+- [ ] Fix the **name mismatch**: the itch.io page says *Focus pocus*, but the in-game title screen says *Wizard Study*.
+- [ ] If Glen pushes changes, rebuild and re-upload (see *Updating the build*).
+- [ ] Switch visibility to **Public**.
+- [ ] Submit the page on the **Game Off 2026** jam page.
