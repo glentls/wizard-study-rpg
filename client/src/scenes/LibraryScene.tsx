@@ -3,9 +3,8 @@ import { Hotspot, SceneLabel } from '../components/Hotspot';
 import { SpellCard } from '../components/SpellCard';
 import { Bar } from '../components/ui';
 import { WizardDefs, WizardSprite } from '../components/WizardSprite';
-import { MAX_UPGRADE_LEVEL } from '../game/config';
-import { ELEMENTS, MANA_UPGRADES, getUpgrade, spellsFor, type ElementId, type UpgradeDef } from '../game/content';
-import { upgradeCost } from '../game/progression';
+import { ELEMENTS, MANA_UPGRADES, WARD, getUpgrade, spellsFor, type ElementId, type UpgradeDef } from '../game/content';
+import { maxLevelOf, upgradeCost } from '../game/progression';
 import { upgradeState, type GameState } from '../game/state';
 import { useGame } from '../game/store';
 import type { Nav } from './nav';
@@ -259,7 +258,8 @@ export function LibraryScene({ nav }: { nav: Nav }) {
                     </ul>
                   ) : (
                     <ul className="upgrade-list upgrade-list--flat">
-                      {MANA_UPGRADES.map((u) => (
+                      {/* The Ward opens the dungeon portal, so it sits at the top of the shelf. */}
+                      {[WARD, ...MANA_UPGRADES].map((u) => (
                         <UpgradeRow key={u.id} def={u} state={state} onOpen={() => setSelected(u.id)} />
                       ))}
                     </ul>
@@ -283,7 +283,7 @@ function learnedSummary(state: GameState, defs: UpgradeDef[]): string {
 function UpgradeRow({ def, state, onOpen }: { def: UpgradeDef; state: GameState; onOpen: () => void }) {
   const cur = upgradeState(state, def.id);
   const locked = def.requires ? upgradeState(state, def.requires).level < 1 : false;
-  const maxed = cur.level >= MAX_UPGRADE_LEVEL;
+  const maxed = cur.level >= maxLevelOf(def);
   const cost = maxed ? 1 : upgradeCost(def, cur.level);
   return (
     <li>
@@ -297,7 +297,7 @@ function UpgradeRow({ def, state, onOpen }: { def: UpgradeDef; state: GameState;
           </span>
           <span className="upgrade__desc">{def.description}</span>
           <span className="upgrade__sub">
-            {locked ? `Learn ${getUpgrade(def.requires!)?.name} first` : maxed ? 'Mastered' : cur.level === 0 ? 'Not learned' : `Level ${cur.level}`}
+            {locked ? `Learn ${getUpgrade(def.requires!)?.name} first` : maxed ? (def.kind === 'ward' ? 'Learned · portal open' : 'Mastered') : cur.level === 0 ? 'Not learned' : `Level ${cur.level}`}
           </span>
           {!locked && <Bar value={maxed ? 1 : cur.progress} max={cost} className="bar--spell bar--thin" label={`${def.name} progress`} />}
         </span>

@@ -5,6 +5,7 @@ import { primeAudio } from './game/sound';
 import { useGame } from './game/store';
 import { IslandScene } from './scenes/IslandScene';
 import { LabScene } from './scenes/LabScene';
+import { DungeonScene } from './scenes/DungeonScene';
 import { LibraryScene } from './scenes/LibraryScene';
 import type { Nav, SceneId } from './scenes/nav';
 import { ProfileScene } from './scenes/ProfileScene';
@@ -88,6 +89,7 @@ export function App() {
         {(scene === 'title' || scene === 'island') && <IslandScene zoomed={scene === 'island'} onTapTitle={tapTitle} nav={nav} />}
         {scene === 'lab' && <LabScene nav={nav} />}
         {scene === 'library' && <LibraryScene nav={nav} />}
+        {scene === 'dungeon' && <DungeonScene nav={nav} />}
         {scene === 'profile' && <ProfileScene nav={nav} />}
       </main>
 

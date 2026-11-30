@@ -78,3 +78,11 @@ export function playInvest(levelUp: boolean) {
 export function primeAudio() {
   audio();
 }
+
+/** A light coin clink when the wizard clears a floor. */
+export function playCoin() {
+  const ac = audio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  [1318.5, 1760].forEach((f, i) => tone(ac, f, t + i * 0.06, 0.18, 0.04, 'triangle'));
+}

@@ -1,4 +1,4 @@
-export type SceneId = 'title' | 'island' | 'lab' | 'library' | 'profile';
+export type SceneId = 'title' | 'island' | 'lab' | 'library' | 'dungeon' | 'profile';
 
 export interface Nav {
   /** Move to a scene. `from` is the element that was clicked; the camera zooms towards it. */

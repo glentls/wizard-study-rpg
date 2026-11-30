@@ -3,10 +3,21 @@
  * so progress lives in this browser. Export/import gives players a manual backup in the
  * meantime, so clearing site data does not have to mean losing everything.
  */
-import { BREAK_MINUTES, DEMO_SPEED, MAX_UPGRADE_LEVEL, SAVE_KEY, SESSION_DEFAULT_MINUTES, SESSION_MAX_MINUTES, SESSION_MIN_MINUTES } from './config';
-import { ALL_UPGRADES, elementDef, getUpgrade, potionFor, type PotionId } from './content';
+import {
+  BREAK_MINUTES,
+  DEMO_SPEED,
+  DUNGEON_HISTORY_WEEKS,
+  LOADOUT_SLOTS,
+  MAX_DUNGEON_FLOOR,
+  SAVE_KEY,
+  SESSION_DEFAULT_MINUTES,
+  SESSION_MAX_MINUTES,
+  SESSION_MIN_MINUTES,
+} from './config';
+import { ALL_UPGRADES, elementDef, getUpgrade, potionFor, WARD, type PotionId } from './content';
+import { coinsThrough, createDungeonState, equippableSpells, isWeekId, weekStartOfId, type DungeonRecord, type DungeonRun, type DungeonState } from './dungeon';
 import { validateName } from './names';
-import { investedIn, levelFromXp, maxSessionRewards, upgradeCost } from './progression';
+import { investedIn, levelFromXp, maxLevelOf, maxSessionRewards, upgradeCost } from './progression';
 import { createInitialState, type ActiveSession, type GameState, type SessionRecord, type SessionResult } from './state';
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -94,7 +105,6 @@ export function sanitizeState(raw: unknown, now: number): GameState | null {
   for (const r of sessions) if (r.potion) brewed[r.potion] = (brewed[r.potion] ?? 0) + 1;
 
   const xpTotal = Math.min(int(raw.xpTotal, 0), earnedXp);
-  const gold = Math.min(int(raw.gold, 0), earnedGold);
 
   const potions: GameState['potions'] = {};
   if (isObj(raw.potions)) {
@@ -111,8 +121,8 @@ export function sanitizeState(raw: unknown, now: number): GameState | null {
   for (const def of ALL_UPGRADES) {
     const u = rawUpgrades[def.id];
     if (!isObj(u) || (def.element && !elementDef(def.element).available)) continue;
-    const level = clamp(int(u.level, 0), 0, MAX_UPGRADE_LEVEL);
-    const progress = level >= MAX_UPGRADE_LEVEL ? 0 : clamp(int(u.progress, 0), 0, upgradeCost(def, level) - 1);
+    const level = clamp(int(u.level, 0), 0, maxLevelOf(def));
+    const progress = level >= maxLevelOf(def) ? 0 : clamp(int(u.progress, 0), 0, upgradeCost(def, level) - 1);
     if (level > 0 || progress > 0) upgrades[def.id] = { level, progress };
   }
   // A spell can't be learned before the one it requires (definitions are listed in unlock order).
@@ -125,6 +135,8 @@ export function sanitizeState(raw: unknown, now: number): GameState | null {
     upgrades = {};
     invested = 0;
   }
+
+  const dungeon = sanitizeDungeon(raw.dungeon, (id) => upgrades[id]?.level ?? 0);
 
   // The pending result is always a session in the history, so rebuild it from that record.
   let pendingResult: SessionResult | null = null;
@@ -139,6 +151,8 @@ export function sanitizeState(raw: unknown, now: number): GameState | null {
   const breakEndsAt = typeof raw.breakEndsAt === 'number' && Number.isFinite(raw.breakEndsAt) ? Math.min(raw.breakEndsAt, now + (BREAK_MINUTES * 60_000) / breakSpeed) : null;
 
   const nameCheck = typeof raw.name === 'string' ? validateName(raw.name) : null;
+  // Gold comes from study sessions plus dungeon coins, and can't be more than both together.
+  const gold = Math.min(int(raw.gold, 0), earnedGold + dungeon.coinsEarned);
 
   return {
     version: 1,
@@ -160,6 +174,66 @@ export function sanitizeState(raw: unknown, now: number): GameState | null {
       demoSpeed: typeof settings.demoSpeed === 'boolean' ? settings.demoSpeed : false,
       lastSessionMinutes: clampMinutes(settings.lastSessionMinutes),
     },
+    dungeon,
+  };
+}
+
+/**
+ * Repairs the dungeon part of a save. Floors stay within the cap, coins can't exceed what the
+ * recorded floors pay, and the loadout only holds learned spells. No run without the Ward.
+ * (How deep a run got can't be fully checked offline; a leaderboard will need the server to.)
+ */
+function sanitizeDungeon(raw: unknown, levelOf: (id: string) => number): DungeonState {
+  const base = createDungeonState();
+  if (!isObj(raw)) return base;
+
+  const learned = new Set(equippableSpells(levelOf).map((d) => d.id));
+  const seen = new Set<string>();
+  const rawLoadout = Array.isArray(raw.loadout) ? raw.loadout : [];
+  const loadout = Array.from({ length: LOADOUT_SLOTS }, (_, i) => {
+    const id = rawLoadout[i];
+    if (typeof id !== 'string' || !learned.has(id) || seen.has(id)) return null;
+    seen.add(id);
+    return id;
+  });
+
+  const weeks = new Set<string>();
+  const history: DungeonRecord[] = [];
+  for (const r of Array.isArray(raw.history) ? raw.history : []) {
+    if (!isObj(r) || !isWeekId(r.weekId) || weeks.has(r.weekId)) continue;
+    weeks.add(r.weekId);
+    const depth = clamp(int(r.depth, 0), 0, MAX_DUNGEON_FLOOR - 1);
+    history.push({ weekId: r.weekId, depth, coins: Math.min(int(r.coins, 0), coinsThrough(depth)), demo: r.demo === true });
+  }
+  history.sort((a, b) => (a.weekId < b.weekId ? -1 : 1));
+  const trimmed = history.slice(-DUNGEON_HISTORY_WEEKS);
+
+  let run: DungeonRun | null = null;
+  const r = raw.run;
+  const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  if (levelOf(WARD.id) >= 1 && isObj(r) && isWeekId(r.weekId) && !weeks.has(r.weekId) && finite(r.startedAt) && finite(r.checkpointAt)) {
+    const floor = clamp(int(r.floor, 1), 1, MAX_DUNGEON_FLOOR);
+    const startedAt = Math.max(r.startedAt, weekStartOfId(r.weekId));
+    run = {
+      weekId: r.weekId,
+      startedAt,
+      checkpointAt: Math.max(r.checkpointAt, startedAt),
+      floor,
+      progress: clamp(num(r.progress, 0), 0, 0.999999),
+      coinsPaid: Math.min(int(r.coinsPaid, 0), coinsThrough(floor - 1)),
+      demo: r.demo === true,
+      seenFloor: clamp(int(r.seenFloor, 1), 1, floor),
+    };
+  }
+
+  const coinsCap = trimmed.reduce((t, h) => t + h.coins, 0) + (run?.coinsPaid ?? 0);
+  const realBest = Math.max(0, ...trimmed.filter((h) => !h.demo).map((h) => h.depth));
+  return {
+    run,
+    loadout,
+    history: trimmed,
+    best: Math.max(realBest, clamp(int(raw.best, 0), 0, MAX_DUNGEON_FLOOR - 1)),
+    coinsEarned: Math.min(int(raw.coinsEarned, 0), coinsCap),
   };
 }
 

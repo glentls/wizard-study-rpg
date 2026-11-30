@@ -23,3 +23,15 @@ export function hours(minutes: number): string {
   const h = minutes / 60;
   return h >= 10 ? `${Math.round(h)} h` : `${Math.round(h * 10) / 10} h`;
 }
+
+/** Compact span for anything from seconds to days: "8 s", "4 min", "3 h 20 min", "2 d 5 h". */
+export function span(ms: number): string {
+  if (!Number.isFinite(ms)) return 'forever';
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s`;
+  const m = Math.round(s / 60);
+  if (m < 60 * 24) return duration(m);
+  const d = Math.floor(m / (60 * 24));
+  const h = Math.round((m - d * 60 * 24) / 60);
+  return h ? `${d} d ${h} h` : `${d} d`;
+}

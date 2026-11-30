@@ -50,3 +50,37 @@ export const UPGRADE_COST_GROWTH = 1.5;
 export const DEMO_SPEED = 60;
 
 export const SAVE_KEY = 'wizard-study:save:v1';
+
+// ---------------------------------------------------------------------------
+// Dungeon (round 3)
+// ---------------------------------------------------------------------------
+
+/** Spells the wizard can carry into the dungeon at once. */
+export const LOADOUT_SLOTS = 3;
+/** Seconds to walk a floor when nothing is in the way. Every floor takes at least this long. */
+export const DUNGEON_WALK_SECONDS = 6;
+/** Enemies on a normal floor. Every BOSS_EVERY-th floor is a single boss instead. */
+export const ENEMIES_PER_FLOOR = 4;
+export const BOSS_EVERY = 10;
+/** A boss has this many times a normal enemy's HP (it is alone, so area spells hit it once). */
+export const BOSS_HP_MULT = 6;
+/** Enemy HP on floor 1, and how much it grows per floor. Growth is what makes deep floors exponentially slower. */
+export const ENEMY_BASE_HP = 15;
+export const ENEMY_HP_GROWTH = 1.09;
+/** On a normal floor, area spells hit this many enemies on average (4 at first, fewer as they fall). */
+export const AREA_AVG_TARGETS = 2.5;
+/** Crowd control (slows, shields, knockback) lets the wizard keep walking while fighting. Capped. */
+export const MAX_CONTROL = 0.6;
+/** Mana per second every wizard has, before any Mana Scroll. */
+export const MANA_BASE_REGEN = 4;
+/** Mana Flow's "regen per turn" is converted to regen per second at this rate. */
+export const MANA_FLOW_TO_REGEN = 0.5;
+/** Mana Pool lets you overspend for a while: the pool counts as if spread over this many seconds of fighting. */
+export const MANA_POOL_SPREAD_SECONDS = 60;
+/** Coins for clearing a floor: 1 + one more every N floors. Boss floors pay BOSS_COIN_MULT times that. */
+export const COINS_FLOOR_STEP = 20;
+export const BOSS_COIN_MULT = 5;
+/** Safety cap on floors (no real run gets near it; it bounds loops on corrupted saves). */
+export const MAX_DUNGEON_FLOOR = 2000;
+/** Past weekly runs kept in the save (about 10 years; each is tiny, and save repair needs them to check coins). */
+export const DUNGEON_HISTORY_WEEKS = 520;

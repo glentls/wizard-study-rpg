@@ -1,12 +1,14 @@
-export type WizardMode = 'idle' | 'work' | 'chill' | 'cheer';
+export type WizardMode = 'idle' | 'work' | 'chill' | 'cheer' | 'walk' | 'cast';
 
 /**
  * The player's wizard, drawn around (0, 0) at the feet, about 190 units tall.
  * Placeholder art: shapes are grouped (body, arms, head, hat) so the artist can swap each part.
  */
-export function WizardSprite({ mode, facing = 1 }: { mode: WizardMode; facing?: 1 | -1 }) {
+export function WizardSprite({ mode, facing = 1, warded = false }: { mode: WizardMode; facing?: 1 | -1; warded?: boolean }) {
   return (
     <g className={`wizard wizard--${mode}`}>
+      {/* Ward of Immunity: the golden shell that keeps the wizard safe in the dungeon. */}
+      {warded && <ellipse className="wizard__ward" cx={0} cy={-88} rx={66} ry={104} />}
       <ellipse cx={0} cy={2} rx={40} ry={9} fill="rgba(0,0,0,0.35)" />
       <g transform={`scale(${facing} 1)`}>
         <g className="wizard__body">

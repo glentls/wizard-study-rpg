@@ -85,6 +85,11 @@ export function statAt(def: UpgradeDef, level: number): number {
   return def.stat.base + def.stat.perLevel * (level - 1);
 }
 
-export function isMaxed(level: number): boolean {
-  return level >= MAX_UPGRADE_LEVEL;
+/** Highest level an upgrade can reach (10 for spells and mana, 1 for one-off charms like the Ward). */
+export function maxLevelOf(def: UpgradeDef): number {
+  return def.maxLevel ?? MAX_UPGRADE_LEVEL;
+}
+
+export function isMaxed(def: UpgradeDef, level: number): boolean {
+  return level >= maxLevelOf(def);
 }

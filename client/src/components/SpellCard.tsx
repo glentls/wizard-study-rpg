@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { MAX_UPGRADE_LEVEL } from '../game/config';
 import { elementDef, getUpgrade } from '../game/content';
-import { statAt, upgradeCost } from '../game/progression';
+import { maxLevelOf, statAt, upgradeCost } from '../game/progression';
 import { playInvest } from '../game/sound';
 import { investBlock, maxInvestAmount, upgradeState } from '../game/state';
 import { useGame } from '../game/store';
@@ -17,7 +16,8 @@ export function SpellCard({ id, onBack, closing }: { id: string; onBack: () => v
   const def = getUpgrade(id)!;
   const cur = upgradeState(state, id);
   const block = investBlock(state, id);
-  const maxed = cur.level >= MAX_UPGRADE_LEVEL;
+  const maxLevel = maxLevelOf(def);
+  const maxed = cur.level >= maxLevel;
   const cost = maxed ? 0 : upgradeCost(def, cur.level);
   const maxAmount = maxInvestAmount(state, id);
   const color = def.element ? elementDef(def.element).color : '#60a5fa';
@@ -34,7 +34,7 @@ export function SpellCard({ id, onBack, closing }: { id: string; onBack: () => v
     const toNext = cost - cur.progress;
     const spend = amount === 'max' ? maxAmount : Math.min(amount, toNext, state.xpUnspent);
     if (state.settings.sound) playInvest(spend >= toNext);
-    dispatch({ type: 'invest', id, amount });
+    dispatch({ type: 'invest', id, amount, now: Date.now() });
   };
 
   const fmtStat = (lvl: number) => `${statAt(def, lvl)}${def.stat.suffix ?? ''}`;
@@ -42,7 +42,7 @@ export function SpellCard({ id, onBack, closing }: { id: string; onBack: () => v
   let hint: string | null = null;
   if (block === 'requires') hint = `Learn ${requiresName} first to unlock this.`;
   else if (block === 'no-xp') hint = 'No XP left. Study in the Laboratory to earn more.';
-  else if (block === 'maxed') hint = 'Mastered! This one is at its highest level.';
+  else if (block === 'maxed') hint = def.kind === 'ward' ? 'Learned! The portal on the island is open.' : 'Mastered! This one is at its highest level.';
 
   return (
     <section className={`spell-card${closing ? ' spell-card--closing' : ''}`} style={{ ['--el' as string]: color }} aria-labelledby="spell-card-title">
@@ -66,17 +66,25 @@ export function SpellCard({ id, onBack, closing }: { id: string; onBack: () => v
         <span className="role-chip">{def.role}</span>
         {def.element && <span className="muted"> · {elementDef(def.element).name} spell</span>}
         {def.kind === 'mana' && <span className="muted"> · Mana scroll</span>}
+        {def.kind === 'ward' && <span className="muted"> · Warding charm</span>}
       </p>
       <p className="spell-card__desc">{def.description}</p>
       <div className="spell-card__effect">
         <p className="spell-card__effect-title">
-          In battle <span className="muted">(battles are coming soon)</span>
+          In the dungeon
         </p>
         <p className="spell-card__effect-text">{def.effect}</p>
+        {def.battle && (
+          <p className="spell-card__battle">
+            <span>⏱ every {def.battle.cooldown} s</span>
+            <span>🔮 {def.battle.mana} mana</span>
+            <span>{def.battle.target === 'all' ? '🎯 all foes' : def.battle.target === 'self' ? '🛡 you' : '🎯 one foe'}</span>
+          </p>
+        )}
       </div>
 
       <div className="spell-card__level">
-        {cur.level === 0 ? 'Not learned yet' : `Level ${cur.level}`} <span className="muted">/ {MAX_UPGRADE_LEVEL}</span>
+        {cur.level === 0 ? 'Not learned yet' : `Level ${cur.level}`} <span className="muted">/ {maxLevel}</span>
       </div>
 
       {!maxed && (

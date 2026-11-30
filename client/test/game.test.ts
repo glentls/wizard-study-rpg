@@ -183,42 +183,42 @@ describe('library: investing XP', () => {
   const ember = getUpgrade('fire-ember')!;
 
   it('"Invest 1" adds one XP to the bar', () => {
-    const s = run(withXp(5), { type: 'invest', id: 'fire-ember', amount: 1 });
+    const s = run(withXp(5), { type: 'invest', id: 'fire-ember', amount: 1, now: T0 });
     expect(upgradeState(s, 'fire-ember')).toEqual({ level: 0, progress: 1 });
     expect(s.xpUnspent).toBe(4);
   });
 
   it('"Invest max" fills exactly to the next level, then the bar resets to empty', () => {
     const cost0 = upgradeCost(ember, 0);
-    const s = run(withXp(100), { type: 'invest', id: 'fire-ember', amount: 'max' });
+    const s = run(withXp(100), { type: 'invest', id: 'fire-ember', amount: 'max', now: T0 });
     expect(upgradeState(s, 'fire-ember')).toEqual({ level: 1, progress: 0 });
     expect(s.xpUnspent).toBe(100 - cost0);
   });
 
   it('"Invest max" uses all remaining XP when it is not enough to level', () => {
-    const s = run(withXp(4), { type: 'invest', id: 'fire-ember', amount: 'max' });
+    const s = run(withXp(4), { type: 'invest', id: 'fire-ember', amount: 'max', now: T0 });
     expect(upgradeState(s, 'fire-ember')).toEqual({ level: 0, progress: 4 });
     expect(s.xpUnspent).toBe(0);
   });
 
   it('pressing max repeatedly levels up one level at a time', () => {
     let s = withXp(1000);
-    for (let i = 0; i < 3; i++) s = run(s, { type: 'invest', id: 'fire-ember', amount: 'max' });
+    for (let i = 0; i < 3; i++) s = run(s, { type: 'invest', id: 'fire-ember', amount: 'max', now: T0 });
     expect(upgradeState(s, 'fire-ember').level).toBe(3);
     expect(s.xpUnspent).toBe(1000 - upgradeCost(ember, 0) - upgradeCost(ember, 1) - upgradeCost(ember, 2));
   });
 
   it('spending XP never lowers the wizard level', () => {
     const before = levelFromXp(withXp(500).xpTotal).level;
-    const s = run(withXp(500), { type: 'invest', id: 'fire-ember', amount: 'max' });
+    const s = run(withXp(500), { type: 'invest', id: 'fire-ember', amount: 'max', now: T0 });
     expect(levelFromXp(s.xpTotal).level).toBe(before);
   });
 
   it('locks later spells until the previous one is learned', () => {
     let s = withXp(500);
     expect(investBlock(s, 'fire-lash')).toBe('requires');
-    expect(run(s, { type: 'invest', id: 'fire-lash', amount: 'max' })).toBe(s);
-    s = run(s, { type: 'invest', id: 'fire-ember', amount: 'max' });
+    expect(run(s, { type: 'invest', id: 'fire-lash', amount: 'max', now: T0 })).toBe(s);
+    s = run(s, { type: 'invest', id: 'fire-ember', amount: 'max', now: T0 });
     expect(investBlock(s, 'fire-lash')).toBeNull();
   });
 
@@ -235,13 +235,13 @@ describe('library: investing XP', () => {
 
   it('stops at the max level', () => {
     let s = withXp(1_000_000);
-    for (let i = 0; i < 20; i++) s = run(s, { type: 'invest', id: 'mana-pool', amount: 'max' });
+    for (let i = 0; i < 20; i++) s = run(s, { type: 'invest', id: 'mana-pool', amount: 'max', now: T0 });
     expect(upgradeState(s, 'mana-pool').level).toBe(10);
     expect(investBlock(s, 'mana-pool')).toBe('maxed');
   });
 
   it('works for mana scrolls too', () => {
-    const s = run(withXp(100), { type: 'invest', id: 'mana-pool', amount: 'max' });
+    const s = run(withXp(100), { type: 'invest', id: 'mana-pool', amount: 'max', now: T0 });
     expect(upgradeState(s, 'mana-pool').level).toBe(1);
   });
 });
@@ -307,8 +307,8 @@ describe('save file', () => {
   it('keeps legitimately invested spells', () => {
     let s = fresh();
     s = run(s, start(120), { type: 'completeSession', now: T0 + 120 * MIN }, { type: 'acknowledgeResult', takeBreak: false, now: T0 + 121 * MIN });
-    for (let i = 0; i < 3; i++) s = run(s, { type: 'invest', id: 'fire-ember', amount: 'max' });
-    s = run(s, { type: 'invest', id: 'fire-lash', amount: 3 });
+    for (let i = 0; i < 3; i++) s = run(s, { type: 'invest', id: 'fire-ember', amount: 'max', now: T0 });
+    s = run(s, { type: 'invest', id: 'fire-lash', amount: 3, now: T0 });
     expect(sanitizeState(JSON.parse(JSON.stringify(s)), T0 + 200 * MIN)).toEqual(s);
   });
 });

@@ -2,15 +2,31 @@ import {
   BREAK_MINUTES,
   CLOCK_JUMP_TOLERANCE_MS,
   DEMO_SPEED,
-  MAX_UPGRADE_LEVEL,
+  DUNGEON_HISTORY_WEEKS,
+  LOADOUT_SLOTS,
   SERVER_CLOCK_TOLERANCE_MS,
   SESSION_DEFAULT_MINUTES,
   SESSION_MAX_MINUTES,
   SESSION_MIN_MINUTES,
 } from './config';
-import { elementDef, getUpgrade, potionFor, type PotionId } from './content';
+import { elementDef, getUpgrade, potionFor, WARD, type PotionId } from './content';
+import {
+  advance,
+  coinsThrough,
+  computePower,
+  createDungeonState,
+  equippableSpells,
+  newRun,
+  weekEnd,
+  weekIdOf,
+  weekStart,
+  weekStartOfId,
+  type DungeonRun,
+  type DungeonState,
+  type WizardPower,
+} from './dungeon';
 import { validateName } from './names';
-import { levelFromXp, sessionRewards, upgradeCost } from './progression';
+import { levelFromXp, maxLevelOf, sessionRewards, upgradeCost } from './progression';
 
 export type Station = 'potion' | 'enchant';
 
@@ -80,6 +96,8 @@ export interface GameState {
   /** Time multiplier of the current break (60 in demo mode), so its clock shows break minutes. */
   breakSpeed: number;
   settings: Settings;
+  /** The weekly dungeon (round 3). */
+  dungeon: DungeonState;
 }
 
 export function createInitialState(now: number): GameState {
@@ -98,6 +116,7 @@ export function createInitialState(now: number): GameState {
     breakEndsAt: null,
     breakSpeed: 1,
     settings: { sound: true, notifications: false, demoSpeed: false, lastSessionMinutes: SESSION_DEFAULT_MINUTES },
+    dungeon: createDungeonState(),
   };
 }
 
@@ -174,7 +193,7 @@ export function investBlock(state: GameState, id: string): InvestBlock | null {
   if (!def) return 'unknown';
   if (def.element && !elementDef(def.element).available) return 'sealed';
   if (def.requires && upgradeState(state, def.requires).level < 1) return 'requires';
-  if (upgradeState(state, id).level >= MAX_UPGRADE_LEVEL) return 'maxed';
+  if (upgradeState(state, id).level >= maxLevelOf(def)) return 'maxed';
   if (state.xpUnspent <= 0) return 'no-xp';
   return null;
 }
@@ -185,6 +204,107 @@ export function maxInvestAmount(state: GameState, id: string): number {
   if (!def || investBlock(state, id)) return 0;
   const cur = upgradeState(state, id);
   return Math.min(state.xpUnspent, upgradeCost(def, cur.level) - cur.progress);
+}
+
+// ---------------------------------------------------------------------------
+// Dungeon helpers
+// ---------------------------------------------------------------------------
+
+/** The portal opens once the Ward of Immunity is learned. */
+export function dungeonUnlocked(state: GameState): boolean {
+  return upgradeState(state, WARD.id).level >= 1;
+}
+
+export function wizardPower(state: GameState, loadout = state.dungeon.loadout): WizardPower {
+  return computePower((id) => upgradeState(state, id).level, loadout);
+}
+
+/** Dungeon time runs 60x faster in demo mode, like study time. */
+function dungeonRate(state: GameState): number {
+  return state.settings.demoSpeed ? DEMO_SPEED : 1;
+}
+
+/** Moves a run forward to `to` at a fixed power and rate. */
+function advanceRun(run: DungeonRun, to: number, power: WizardPower, rate: number): DungeonRun {
+  if (to <= run.checkpointAt) return run;
+  const pos = advance({ floor: run.floor, progress: run.progress }, ((to - run.checkpointAt) / 1000) * rate, power);
+  return { ...run, ...pos, checkpointAt: to };
+}
+
+/**
+ * Where this week's run is right now, without changing the save (for drawing the scene every frame).
+ * Null when there is no run for the current week yet (the next settle starts or rolls it over).
+ */
+export function dungeonPosition(state: GameState, now: number): DungeonRun | null {
+  const run = state.dungeon.run;
+  if (!run || run.weekId !== weekIdOf(now)) return null;
+  return advanceRun(run, now, wizardPower(state), dungeonRate(state));
+}
+
+/**
+ * Brings the dungeon up to `now`: moves the wizard forward, pays coins for cleared floors, and
+ * closes out last week's run when a new week has begun (the new run starts at Monday 00:00).
+ * `start` creates the very first run (when the player first steps through the portal).
+ * Must run before anything that changes the wizard's power, so the old power covers the time before.
+ */
+export function settleDungeon(state: GameState, now: number, start = false): GameState {
+  if (!dungeonUnlocked(state)) return state;
+  const rate = dungeonRate(state);
+  const power = wizardPower(state);
+  let { run, history, best, coinsEarned } = state.dungeon;
+  let gold = state.gold;
+  const thisWeek = weekIdOf(now);
+
+  if (!run) {
+    if (!start) return state;
+    run = newRun(thisWeek, now, rate > 1);
+  }
+  // The clock was moved back into an earlier week: leave everything as it is.
+  if (thisWeek < run.weekId) return state;
+
+  const pay = (r: DungeonRun): DungeonRun => {
+    const owed = Math.max(0, coinsThrough(r.floor - 1) - r.coinsPaid);
+    gold += owed;
+    coinsEarned += owed;
+    return { ...r, coinsPaid: r.coinsPaid + owed };
+  };
+
+  if (run.weekId !== thisWeek) {
+    // Finish last week's run at the end of its week, then start this week's from Monday 00:00.
+    const ended = pay(advanceRun(run, weekEnd(weekStartOfId(run.weekId)), power, rate));
+    const depth = ended.floor - 1;
+    history = [...history, { weekId: ended.weekId, depth, coins: ended.coinsPaid, demo: ended.demo }].slice(-DUNGEON_HISTORY_WEEKS);
+    if (!ended.demo) best = Math.max(best, depth);
+    run = newRun(thisWeek, weekStart(now), rate > 1);
+  }
+
+  run = pay(advanceRun(run, now, power, rate));
+  return { ...state, gold, dungeon: { ...state.dungeon, run, history, best, coinsEarned } };
+}
+
+/** Keeps only learned spells, each at most once, padded to the slot count. */
+export function cleanLoadout(state: GameState, slots: unknown[]): (string | null)[] {
+  const ok = new Set(equippableSpells((id) => upgradeState(state, id).level).map((d) => d.id));
+  const seen = new Set<string>();
+  return Array.from({ length: LOADOUT_SLOTS }, (_, i) => {
+    const id = slots[i];
+    if (typeof id !== 'string' || !ok.has(id) || seen.has(id)) return null;
+    seen.add(id);
+    return id;
+  });
+}
+
+/** First visit with an empty loadout: equip the strongest learned spells so the wizard isn't empty-handed. */
+function autoFillLoadout(state: GameState): GameState {
+  if (state.dungeon.loadout.some(Boolean)) return state;
+  const best = equippableSpells((id) => upgradeState(state, id).level)
+    .map((d) => ({ id: d.id, dps: wizardPower(state, [d.id]).dpsCrowd }))
+    .filter((d) => d.dps > 0)
+    .sort((a, b) => b.dps - a.dps)
+    .slice(0, LOADOUT_SLOTS)
+    .map((d) => d.id);
+  if (best.length === 0) return state;
+  return { ...state, dungeon: { ...state.dungeon, loadout: cleanLoadout(state, best) } };
 }
 
 // ---------------------------------------------------------------------------
@@ -201,8 +321,14 @@ export type GameAction =
   | { type: 'anchorSession'; id: string; serverStartedAt: number }
   | { type: 'acknowledgeResult'; takeBreak: boolean; now: number }
   | { type: 'skipBreak' }
-  | { type: 'invest'; id: string; amount: number | 'max' }
-  | { type: 'updateSettings'; settings: Partial<Settings> }
+  | { type: 'invest'; id: string; amount: number | 'max'; now: number }
+  | { type: 'updateSettings'; settings: Partial<Settings>; now?: number }
+  /** Step through the portal: starts the first run, or catches the current one up. */
+  | { type: 'enterDungeon'; now: number }
+  | { type: 'settleDungeon'; now: number }
+  /** Record that the player has seen the wizard reach the current floor. */
+  | { type: 'seeDungeon'; now: number }
+  | { type: 'setLoadout'; slots: (string | null)[]; now: number }
   | { type: 'replace'; state: GameState };
 
 function clampMinutes(m: number): number {
@@ -310,9 +436,30 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'skipBreak':
       return state.breakEndsAt === null ? state : { ...state, breakEndsAt: null };
     case 'invest':
-      return invest(state, action.id, action.amount);
-    case 'updateSettings':
-      return { ...state, settings: { ...state.settings, ...action.settings } };
+      // Settle first, so the new spell level only speeds up the dungeon from now on.
+      return invest(settleDungeon(state, action.now), action.id, action.amount);
+    case 'updateSettings': {
+      // Demo speed changes how fast dungeon time runs, so settle the run at the old speed first.
+      const demoChanges = action.settings.demoSpeed !== undefined && action.settings.demoSpeed !== state.settings.demoSpeed;
+      const settled = demoChanges && action.now !== undefined ? settleDungeon(state, action.now) : state;
+      const next = { ...settled, settings: { ...settled.settings, ...action.settings } };
+      const run = next.dungeon.run;
+      if (next.settings.demoSpeed && run && !run.demo) return { ...next, dungeon: { ...next.dungeon, run: { ...run, demo: true } } };
+      return next;
+    }
+    case 'enterDungeon':
+      return autoFillLoadout(settleDungeon(state, action.now, true));
+    case 'settleDungeon':
+      return settleDungeon(state, action.now);
+    case 'seeDungeon': {
+      const s = settleDungeon(state, action.now);
+      const run = s.dungeon.run;
+      return run && run.seenFloor !== run.floor ? { ...s, dungeon: { ...s.dungeon, run: { ...run, seenFloor: run.floor } } } : s;
+    }
+    case 'setLoadout': {
+      const s = settleDungeon(state, action.now);
+      return { ...s, dungeon: { ...s.dungeon, loadout: cleanLoadout(s, action.slots) } };
+    }
     case 'replace':
       return action.state;
   }

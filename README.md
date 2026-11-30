@@ -39,7 +39,9 @@ npm run build      # static build in client/dist, which you can host anywhere
 | Profile with stats ("how many hours"), change nickname, settings | Hours studied, sessions, streak, longest session, last 7 days, potion collection, recent sessions, sound / notifications / demo speed |
 | **Save locally for now.** No database or auth until multiplayer | Saved in `localStorage`. **Download save / Load save** in Settings is a manual backup, so clearing the browser doesn't have to wipe progress |
 
-**Not in the MVP** (the meeting moved these to later): combat (PvE/PvP), multiplayer and shared tables, accounts and cloud saves, skins and trading, and a use for gold. Gold is collected now so it can buy cosmetics later.
+**Round 3: the weekly dungeon** (inspired by idle games like Tap Titans) is in. See [The dungeon](#the-dungeon) below.
+
+**Not in the MVP** (the meeting moved these to later): PvP combat, multiplayer and shared tables, accounts and cloud saves, skins and trading, and a use for gold. Gold is collected now so it can buy cosmetics later.
 
 **Round 2 additions** (multiplayer studying, wizard factions, public leaderboards) need a backend. The plan for building them is in [docs/round-2-backend-plan.md](docs/round-2-backend-plan.md).
 
@@ -67,18 +69,54 @@ All numbers live in [client/src/game/config.ts](client/src/game/config.ts) and [
 | 120 min | 144 | 65 | Grand Elixir of Wisdom |
 | 45 min, ended at 20 | 10 | 5 | none |
 
+## The dungeon
+
+| Design note | How it works in the game |
+|---|---|
+| Learn an **immunity spell** before exploring | **Ward of Immunity** (top of the Mana Scrolls shelf, 30 XP, about one 25-minute session). Learning it opens the portal on the island |
+| Wizard **can't die** | The ward is a golden shell around the wizard. Enemies can only block the path, never defeat you |
+| Travel through dungeons **every week**, as deep as possible. **Refreshes weekly** | A week runs Monday 00:00 to Monday 00:00, local time. Each week gets a new seeded theme (Mossy Catacombs, Crystal Caverns, Ember Depths, Sunken Crypt, Amethyst Halls) with its own enemies and boss. Last week's depth goes into your history and the run restarts at floor 1 |
+| **Randomly generated enemies** rush at the wizard | Each floor has 4 enemies (every 10th floor is a single boss), picked by a seeded RNG, so a floor looks the same on every refresh. They run in from the right and press against the ward |
+| Deeper means **higher enemy levels**, which **slow the wizard down**, **exponentially** at high levels | Enemy level = floor. HP grows 9% per floor. Time per floor = 6 s walk + fight time, so floors take seconds at first and hours near the end of a week. The panel shows a **pace** meter (log scale) and the time left on the floor |
+| Defeating monsters generates **coins** | Clearing a floor pays 1 + floor/20 coins (boss floors pay 5x). They go into the same gold as studying |
+| **3 spells** at a time, swappable with any researched spell | A 3-slot loadout bar. Tap a slot to swap. Any learned spell fits, each spell once |
+| **Each spell has its own animation** | Ember Spark: fireball. Flame Lash: fire whip plus burning target. Phoenix Flare: a phoenix sweeps through every enemy. Bubble Shot: wobbling bubble that pops. Mist Veil: mist dome that pushes enemies back. Tidal Surge: a wave crashes across the floor |
+
+**How it runs.** The dungeon is idle: the wizard keeps walking while the app is closed. Like the study timer, progress is computed from timestamps (`game/dungeon.ts`), so refreshing never loses or double-counts a floor. The first run starts when you first step through the portal; every later week starts at Monday 00:00 by itself. Watching the fight doesn't change the outcome, so the dungeon never competes with study time.
+
+**Why studying matters.** Spell levels set damage. Levelling a spell mid-week settles the run up to that moment, then speeds up every floor after it. So studying early in the week pays off more. Mana Scrolls matter too: three spells need mana per second, and if they need more than the wizard regenerates, they all cast slower (the loadout bar shows "Not enough mana"). Mist Veil and the water spells let the wizard keep walking through part of each fight.
+
+| Spell | Every | Mana | Hits | Notes |
+|---|---|---|---|---|
+| Ember Spark | 1 s | 2 | one | cheap, never runs dry |
+| Flame Lash | 3 s | 6 | one | burn: double damage over time |
+| Phoenix Flare | 7 s | 18 | all | great on crowds, weak on bosses |
+| Bubble Shot | 1.2 s | 2 | one | slows: +8% walking through fights |
+| Mist Veil | 8 s | 10 | — | no damage; walking through fights grows with level |
+| Tidal Surge | 7 s | 16 | all | knockback: +10% walking through fights |
+
+Mana per second = 4 + half of Mana Flow's stat + Mana Pool / 60. Arcane Focus lowers every spell's cost. All numbers are in [client/src/game/config.ts](client/src/game/config.ts).
+
+**Rough depths after a full week:** one level-1 Ember Spark reaches about floor 105. Fire spells at 5/5/3 reach about 122, or 128 with Mana Flow 3. Everything maxed reaches about 134.
+
+**Demo speed** also speeds up dungeon time 60x. A run that was ever in demo mode is marked "demo" and doesn't count towards your best.
+
+**Save repair** checks the dungeon too. Coins can't exceed what the recorded floors pay, gold can't exceed study gold plus dungeon coins, the loadout only holds learned spells, and there's no run without the Ward. How deep a run got can't be fully proven offline; a weekly leaderboard will need the server to check it.
+
 ## Code map
 
 ```
 client/src/
-  game/            pure game logic (no React): config, content, progression, state reducer, storage, sounds
-  scenes/          IslandScene (title + hub), LabScene (study loop), LibraryScene (scrolls), ProfileScene
-  components/      Hud, Hourglass, WizardSprite, SessionSetup, ResultCard, SpellCard, NamePrompt, ui
+  game/            pure game logic (no React): config, content, progression, state reducer, storage, sounds,
+                   dungeon (weeks, waves, wizard power, timestamp-based progress, coins)
+  scenes/          IslandScene (title + hub), LabScene (study loop), LibraryScene (scrolls), DungeonScene, ProfileScene
+  components/      Hud, Hourglass, WizardSprite, SessionSetup, ResultCard, SpellCard, NamePrompt, ui,
+                   EnemySprite (dungeon monsters), SpellFx (one animation per spell)
   App.tsx          scene director with the zoom-in/zoom-out camera transitions
 client/test/       vitest tests for the game rules
 ```
 
-**For the art pass:** every scene is inline SVG made of simple, grouped shapes, and every animation is a CSS class in [client/src/styles.css](client/src/styles.css) (for example `.wizard--idle`, `.wizard--work`, `.hourglass--flip`, `.potion-pop`, `.scroll`). Swap a group for a drawn sprite or image and the behaviour stays the same. Pixel art or hand-drawn PNGs can drop in with `<image href=...>` at the same coordinates.
+**For the art pass:** every scene is inline SVG made of simple, grouped shapes, and every animation is a CSS class in [client/src/styles.css](client/src/styles.css) (for example `.wizard--idle`, `.wizard--work`, `.hourglass--flip`, `.potion-pop`, `.scroll`, and in the dungeon `.wizard--walk`, `.wizard--cast`, `.wizard__ward`, `.enemy--rushing`, `.fx-fly`, `.fx-sweep`, `.fx-dome`). Swap a group for a drawn sprite or image and the behaviour stays the same. Pixel art or hand-drawn PNGs can drop in with `<image href=...>` at the same coordinates.
 
 ## The `server/` folder
 

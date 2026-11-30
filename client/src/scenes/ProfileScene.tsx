@@ -4,7 +4,8 @@ import { BackButton, Bar, Modal } from '../components/ui';
 import { POTIONS } from '../game/content';
 import { duration, hours } from '../game/format';
 import { levelFromXp } from '../game/progression';
-import { computeStats, createInitialState } from '../game/state';
+import { themeFor, weekStartOfId } from '../game/dungeon';
+import { computeStats, createInitialState, dungeonPosition, dungeonUnlocked } from '../game/state';
 import { exportSave, readSaveFile } from '../game/storage';
 import { useGame } from '../game/store';
 import type { Nav } from './nav';
@@ -117,6 +118,8 @@ export function ProfileScene({ nav }: { nav: Nav }) {
           </ul>
         </section>
 
+        {dungeonUnlocked(state) && <DungeonCard />}
+
         <section className="card">
           <h2 className="card__title">Recent sessions</h2>
           {recent.length === 0 ? (
@@ -151,7 +154,7 @@ export function ProfileScene({ nav }: { nav: Nav }) {
             label="Demo speed"
             hint="One minute passes every second, so you can show the whole loop quickly. Applies to the next session or break. Demo sessions don't count towards your study stats."
             checked={state.settings.demoSpeed}
-            onChange={(v) => dispatch({ type: 'updateSettings', settings: { demoSpeed: v } })}
+            onChange={(v) => dispatch({ type: 'updateSettings', settings: { demoSpeed: v }, now: Date.now() })}
           />
 
           <h3 className="settings__sub">Your save</h3>
@@ -231,5 +234,35 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint?: stri
       <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span className="toggle__track" aria-hidden="true" />
     </label>
+  );
+}
+
+/** Weekly dungeon results: this week's floor, the deepest real week, and past weeks. */
+function DungeonCard() {
+  const { state } = useGame();
+  const run = dungeonPosition(state, Date.now());
+  const past = [...state.dungeon.history].reverse().slice(0, 6);
+  const fmtWeek = (id: string) => new Date(weekStartOfId(id)).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return (
+    <section className="card">
+      <h2 className="card__title">Dungeon</h2>
+      <p className="small muted">
+        This week: {run ? `floor ${run.floor} in ${themeFor(run.weekId).name}` : 'not started yet'} · Deepest week ever: {state.dungeon.best} floors · Coins from the dungeon: {state.dungeon.coinsEarned}
+      </p>
+      {past.length > 0 && (
+        <ul className="dungeon-weeks">
+          {past.map((w) => (
+            <li key={w.weekId}>
+              <span>
+                Week of {fmtWeek(w.weekId)} <span className="muted">· {themeFor(w.weekId).name}</span>
+              </span>
+              <span>
+                {w.depth} floors · {w.coins} 🪙{w.demo && <span className="muted"> (demo)</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

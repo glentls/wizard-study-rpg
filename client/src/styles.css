@@ -509,6 +509,126 @@ button { font: inherit; color: inherit; }
 .toggle input:checked + .toggle__track::after { transform: translateX(20px); }
 .toggle input:focus-visible + .toggle__track { outline: 3px solid #fde68a; outline-offset: 2px; }
 
+/* ------------------------------------------------------------------ dungeon (round 3) */
+.dungeon { --accent: #a78bfa; --band: 130px; }
+/* leave a band at the bottom for the loadout bar, like the lab does for its buttons */
+.dungeon .room__svg { height: calc(100% - var(--hud-h) - var(--band)); }
+.dungeon__top { z-index: 6; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--gold); text-decoration: underline; cursor: pointer; font-weight: 800; }
+
+/* island portal once it is open */
+.building--portal-open { filter: drop-shadow(0 0 18px rgba(192, 132, 252, 0.7)); }
+.portal-swirl--open { animation: twinkle 1.6s ease-in-out infinite; }
+.portal-runes { transform-box: fill-box; transform-origin: center; animation: spin 6s linear infinite; }
+
+/* corridor: pillars and torches scroll left while the wizard walks; the scroll pauses when enemies block the way */
+.corridor { animation: corridor 1.5s linear infinite; animation-play-state: paused; }
+.corridor--moving { animation-play-state: running; }
+@keyframes corridor { to { transform: translateX(-250px); } }
+
+/* enemies: the outer group is positioned by the scene (smoothed by the transition), the art inside animates */
+.enemy { transition: transform 0.12s linear, opacity 0.2s; }
+.enemy-art { transform-box: fill-box; transform-origin: 50% 100%; }
+.enemy--rushing .enemy-art { animation: rush 0.28s ease-in-out infinite alternate; }
+.enemy--pressing .enemy-art { animation: press 0.5s ease-in-out infinite alternate; }
+@keyframes rush { from { transform: translateY(0) rotate(-4deg); } to { transform: translateY(-10px) rotate(4deg); } }
+@keyframes press { from { transform: translateX(0) scaleY(1); } to { transform: translateX(8px) scaleY(0.95); } }
+.enemy-art__hover { animation: bob 1.6s ease-in-out infinite; }
+.enemy-art__wing { transform-box: fill-box; transform-origin: 50% 80%; animation: flap 0.22s ease-in-out infinite alternate; }
+@keyframes flap { to { transform: scaleY(0.45); } }
+.enemy-art__tail { transform-box: fill-box; transform-origin: 100% 100%; animation: sway 1.2s ease-in-out infinite; }
+.enemy-art__orb { animation: twinkle 1.2s ease-in-out infinite; }
+.enemy__level { font-size: 18px; font-weight: 900; fill: #fff; stroke: rgba(0, 0, 0, 0.75); stroke-width: 4px; paint-order: stroke; }
+
+/* wizard in the dungeon: walking bob, casting arm, and the golden Ward of Immunity */
+.wizard--walk .wizard__body { animation: walk-bob 0.42s ease-in-out infinite alternate; }
+@keyframes walk-bob { from { transform: translateY(0) rotate(-1.5deg); } to { transform: translateY(-5px) rotate(1.5deg); } }
+.wizard--cast .wizard__arm--front { animation: cast 0.5s ease-in-out infinite alternate; }
+@keyframes cast { from { transform: rotate(-70deg); } to { transform: rotate(-40deg); } }
+.wizard__ward { fill: rgba(250, 204, 21, 0.07); stroke: rgba(253, 224, 71, 0.6); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: ward 2.4s ease-in-out infinite; }
+@keyframes ward { 0%, 100% { opacity: 0.55; transform: scale(1); } 50% { opacity: 1; transform: scale(1.03); } }
+
+/* spell effects (one class per motion, reused across spells; see SpellFx.tsx) */
+.fx-fly { animation: fx-fly linear forwards; }
+@keyframes fx-fly { 0% { transform: translate(0, 0); opacity: 1; } 92% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+.fx-burst { opacity: 0; transform-box: fill-box; transform-origin: center; animation: fx-burst 0.38s ease-out forwards; }
+.fx-burst--ring { animation-duration: 0.5s; }
+@keyframes fx-burst { 0% { opacity: 0.95; transform: scale(0.2); } 100% { opacity: 0; transform: scale(1.7); } }
+.fx-draw { stroke-dasharray: 100; stroke-dashoffset: 100; animation: fx-draw 0.9s ease-out forwards; }
+@keyframes fx-draw { 0% { stroke-dashoffset: 100; opacity: 1; } 30% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+.fx-flames { opacity: 0; animation: fx-flames 1.25s 0.25s ease-out forwards; }
+.fx-flames path { transform-box: fill-box; transform-origin: 50% 100%; animation: flame 0.16s ease-in-out infinite alternate; }
+@keyframes fx-flames { 10%, 75% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes flame { from { transform: scaleY(0.8); } to { transform: scaleY(1.2); } }
+.fx-sweep { animation: fx-sweep linear forwards; }
+@keyframes fx-sweep { 0% { transform: translateX(var(--x0)); opacity: 0; } 10%, 85% { opacity: 1; } 100% { transform: translateX(var(--x1)); opacity: 0; } }
+.fx-phoenix__wing { transform-box: fill-box; transform-origin: 100% 100%; animation: flap 0.14s ease-in-out infinite alternate; }
+.fx-phoenix__wing--low { transform-origin: 100% 0%; }
+.fx-wave path:first-child { filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.7)); }
+.fx-wobble { transform-box: fill-box; transform-origin: center; animation: wobble 0.14s ease-in-out infinite alternate; }
+@keyframes wobble { from { transform: scale(1.12, 0.9); } to { transform: scale(0.9, 1.12); } }
+.fx-pop { opacity: 0; transform-box: fill-box; transform-origin: center; animation: fx-burst 0.3s ease-out forwards; }
+.fx-dome { opacity: 0; transform-box: fill-box; transform-origin: center; animation: fx-dome 1.5s ease-out forwards; }
+.fx-dome--late { animation-delay: 0.15s; }
+@keyframes fx-dome { 0% { opacity: 0.5; transform: scale(0.3); } 30% { opacity: 0.35; transform: scale(1); } 100% { opacity: 0; transform: scale(1.15); } }
+.fx-puff { transform-box: view-box; animation: fx-puff 0.55s ease-out forwards; }
+@keyframes fx-puff { 0% { transform: rotate(var(--a)) translateX(0) scale(0.6); opacity: 0.9; } 100% { transform: rotate(var(--a)) translateX(34px) scale(1.4); opacity: 0; } }
+.fx-coins__text { font-family: var(--display); font-size: 34px; font-weight: 700; fill: #fde68a; stroke: #3b2416; stroke-width: 5px; paint-order: stroke; animation: coin-rise 1.2s ease-out forwards; }
+@keyframes coin-rise { 0% { transform: translateY(20px) scale(0.6); opacity: 0; } 20% { transform: translateY(0) scale(1.1); opacity: 1; } 100% { transform: translateY(-70px); opacity: 0; } }
+
+/* floor / pace panel */
+.dungeon-panel {
+  position: absolute; top: calc(var(--hud-h) + 10px); right: 12px; z-index: 5; width: min(310px, calc(100% - 140px));
+  padding: 10px 14px; border-radius: 14px; background: rgba(10, 7, 24, 0.75); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  backdrop-filter: blur(6px); animation: fade-in 0.4s both;
+}
+.dungeon-panel p { margin: 0; }
+.dungeon-panel__theme { font-size: 0.75rem; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
+.dungeon-panel__theme .muted { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.dungeon-panel__floor { font-family: var(--display); font-size: 1.9rem; font-weight: 700; line-height: 1.15; display: flex; align-items: center; gap: 8px; animation: floor-in 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+@keyframes floor-in { from { transform: translateY(8px) scale(0.9); opacity: 0.2; } }
+.boss-chip { font-family: var(--body); font-size: 0.7rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; padding: 2px 8px; border-radius: 999px; background: #be123c; color: #fff; }
+.dungeon-panel__line { font-size: 0.85rem; }
+.dungeon-panel__pace { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; margin: 6px 0 4px; }
+.dungeon-panel__pace .bar { flex: 1; }
+.bar--pace .bar__fill { background: linear-gradient(90deg, #f87171, #facc15 50%, #4ade80); background-size: 300px 100%; }
+
+/* loadout bar */
+.loadout { position: absolute; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 12px; pointer-events: none; }
+.loadout > * { pointer-events: auto; }
+.loadout__slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(520px, 100%); }
+.loadout__slot {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 8px 6px; cursor: pointer;
+  border-radius: 14px; background: rgba(10, 7, 24, 0.8); color: var(--text); border: 2px solid var(--el, rgba(255, 255, 255, 0.3));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--el, transparent) 35%, transparent); transition: transform 0.12s;
+}
+.loadout__slot:hover { transform: translateY(-2px); }
+.loadout__slot--empty { border-style: dashed; color: var(--muted); }
+.loadout__icon { font-size: 1.6rem; line-height: 1.2; }
+.loadout__name { font-weight: 800; font-size: 0.8rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loadout__lvl { font-size: 0.7rem; font-weight: 800; color: var(--gold); }
+.loadout__stats { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; padding: 4px 14px; border-radius: 999px; background: rgba(10, 7, 24, 0.75); font-weight: 700; font-size: 0.85rem; text-align: center; }
+.loadout__stats .warn { color: #fca5a5; }
+.loadout__warn { margin: 0; padding: 3px 12px; border-radius: 999px; background: rgba(127, 29, 29, 0.75); color: #fee2e2; font-size: 0.8rem; font-weight: 700; text-align: center; }
+
+/* loadout picker + dungeon cards */
+.picker__list { list-style: none; margin: 0; padding: 0; }
+.picker__item {
+  width: 100%; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; padding: 10px; cursor: pointer; text-align: left; color: var(--ink);
+  border-radius: 12px; background: #fffaf0; border: 2px solid rgba(59, 36, 22, 0.15); border-left: 5px solid var(--el, #a78bfa);
+}
+.picker__item:hover { border-color: var(--ink-soft); border-left-color: var(--el, #a78bfa); }
+.picker__item--current { box-shadow: 0 0 0 3px var(--gold); }
+.picker__icon { font-size: 1.6rem; width: 36px; text-align: center; }
+.picker__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.picker__name { font-weight: 800; }
+.picker__sub { font-size: 0.8rem; color: var(--ink-soft); }
+.picker .muted { color: var(--ink-soft); }
+.dungeon-intro__list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 8px; }
+.spell-card__battle { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 0.85rem; font-weight: 700; }
+.dungeon-weeks { list-style: none; margin: 0; padding: 0; }
+.dungeon-weeks li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-size: 0.92rem; }
+
 /* ------------------------------------------------------------------ toasts */
 .toasts { position: fixed; left: 0; right: 0; bottom: 96px; z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; padding: 0 16px; }
 .toast { background: rgba(20, 14, 44, 0.95); border: 1px solid rgba(253, 230, 138, 0.4); color: var(--text); padding: 10px 18px; border-radius: 999px; font-weight: 700; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); animation: toast 3.6s ease both; text-align: center; }
@@ -531,6 +651,11 @@ button { font: inherit; color: inherit; }
   .break-panel__actions { justify-content: center; }
   .history__row { grid-template-columns: 1fr auto; }
   .history__row > :first-child { grid-column: 1 / -1; color: var(--muted); font-size: 0.8rem; }
+  .dungeon-panel { top: calc(var(--hud-h) + 58px); left: 12px; right: 12px; width: auto; padding: 8px 12px; }
+  .dungeon { --band: 150px; }
+  .dungeon .room__svg { top: calc(var(--hud-h) + 175px); height: calc(100% - var(--hud-h) - 175px - var(--band)); }
+  .dungeon-panel__floor { font-size: 1.5rem; }
+  .loadout__icon { font-size: 1.35rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -538,4 +663,8 @@ button { font: inherit; color: inherit; }
   /* Messages whose animation ends invisible must stay readable without motion. */
   .toast, .spell-card__levelup { animation: none !important; }
   .spell-card__levelup { position: static; margin-bottom: 4px; }
+  /* Spell effects end invisible, so without motion show them as brief static flashes at the target instead. */
+  .fx-fly, .fx-sweep, .fx-wobble, .fx-puff { animation: none !important; opacity: 0; }
+  .fx-burst, .fx-pop, .fx-flames, .fx-dome, .fx-draw { animation: none !important; opacity: 0.85; stroke-dashoffset: 0; }
+  .fx-coins__text { animation: none !important; }
 }

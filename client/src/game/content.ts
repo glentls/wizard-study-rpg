@@ -24,7 +24,23 @@ export const ELEMENTS: ElementDef[] = [
   { id: 'shadow', name: 'Shadow', icon: '🌑', color: '#a78bfa', available: false, blurb: 'Sealed for now.' },
 ];
 
-export type UpgradeKind = 'spell' | 'mana';
+export type UpgradeKind = 'spell' | 'mana' | 'ward';
+
+/** How a spell behaves in the dungeon. Only spells have one. */
+export interface BattleDef {
+  /** Seconds between casts. */
+  cooldown: number;
+  /** Mana per cast. */
+  mana: number;
+  /** One foe, every foe, or the wizard (shields). */
+  target: 'single' | 'all' | 'self';
+  /** Damage per cast as a multiple of the spell's Power. Burn adds damage over time, so it is above 1. */
+  damageMult: number;
+  /** Crowd control: share of the fight the wizard can keep walking (slows, knockback). */
+  control?: number;
+  /** For shields, control comes from the spell's stat instead: stat / this. */
+  controlPerStat?: number;
+}
 
 export interface UpgradeDef {
   id: string;
@@ -37,13 +53,17 @@ export interface UpgradeDef {
   description: string;
   /** Its job in one or two words, so spells within an element feel different ("Quick strike", "Shield"). */
   role: string;
-  /** What it will do in battle. Combat isn't built yet, so this is the design intent players see now. */
+  /** What it does in the dungeon, in plain words. */
   effect: string;
   /** XP needed to reach level 1. Later levels cost more (see progression.ts). */
   baseCost: number;
   /** Upgrade that must be learned (level 1+) first. */
   requires?: string;
-  /** What the upgrade does, shown on the spell card. Purely descriptive until combat ships. */
+  /** Highest level. Defaults to MAX_UPGRADE_LEVEL; one-off charms like the Ward stop at 1. */
+  maxLevel?: number;
+  /** Dungeon behaviour (spells only). */
+  battle?: BattleDef;
+  /** The number that grows with each level, shown on the spell card. */
   stat: { label: string; base: number; perLevel: number; suffix?: string };
 }
 
@@ -53,21 +73,24 @@ export const SPELLS: UpgradeDef[] = [
     id: 'fire-ember', kind: 'spell', element: 'fire', name: 'Ember Spark', icon: '🔥', baseCost: 10,
     description: 'A flicker of flame flicked from the fingertips. Every fire wizard starts here.',
     role: 'Quick strike',
-    effect: 'A cheap, fast bolt at one foe. Your opener, and your finisher when mana runs low.',
+    effect: 'Flicks a spark at the nearest foe about once a second. Cheap on mana, so it never runs dry.',
+    battle: { cooldown: 1, mana: 2, target: 'single', damageMult: 1 },
     stat: { label: 'Power', base: 10, perLevel: 3 },
   },
   {
     id: 'fire-lash', kind: 'spell', element: 'fire', name: 'Flame Lash', icon: '🪢', baseCost: 25, requires: 'fire-ember',
     description: 'A whip of living fire that leaves foes smouldering.',
     role: 'Burn',
-    effect: 'Lashes one foe and sets them burning, so they take extra damage each turn for 3 turns.',
+    effect: 'Lashes the nearest foe and sets it burning, which doubles the damage over time. Casts every 3 seconds.',
+    battle: { cooldown: 3, mana: 6, target: 'single', damageMult: 2 },
     stat: { label: 'Power', base: 22, perLevel: 5 },
   },
   {
     id: 'fire-phoenix', kind: 'spell', element: 'fire', name: 'Phoenix Flare', icon: '🐦‍🔥', baseCost: 50, requires: 'fire-lash',
     description: 'Summon a blazing phoenix that dives through everything in its path.',
     role: 'Area blast',
-    effect: 'Hits every foe at once. It costs a lot of mana, so save it for crowded fights.',
+    effect: 'Dives through every foe at once. Superb on crowded floors, weaker against a lone boss, and hungry for mana.',
+    battle: { cooldown: 7, mana: 18, target: 'all', damageMult: 1 },
     stat: { label: 'Power', base: 40, perLevel: 8 },
   },
   // Water
@@ -75,21 +98,24 @@ export const SPELLS: UpgradeDef[] = [
     id: 'water-bubble', kind: 'spell', element: 'water', name: 'Bubble Shot', icon: '🫧', baseCost: 10,
     description: 'A pressurised bubble that pops with surprising force.',
     role: 'Quick strike',
-    effect: 'A cheap bolt that also slows its target, so they act later in the turn.',
+    effect: 'A cheap bolt that also slows its target, so foes block your path a little less (+8% walking while fighting).',
+    battle: { cooldown: 1.2, mana: 2, target: 'single', damageMult: 1, control: 0.08 },
     stat: { label: 'Power', base: 9, perLevel: 3 },
   },
   {
     id: 'water-mist', kind: 'spell', element: 'water', name: 'Mist Veil', icon: '🌫️', baseCost: 25, requires: 'water-bubble',
     description: 'Wrap yourself in a cool mist that turns attacks aside.',
     role: 'Shield',
-    effect: 'Absorbs incoming damage for 2 turns. Cast it just before a big enemy attack.',
+    effect: 'A cool mist pushes foes back so you keep walking while you fight. It deals no damage, so pair it with a strike.',
+    battle: { cooldown: 8, mana: 10, target: 'self', damageMult: 0, controlPerStat: 150 },
     stat: { label: 'Shield', base: 15, perLevel: 4 },
   },
   {
     id: 'water-tide', kind: 'spell', element: 'water', name: 'Tidal Surge', icon: '🌊', baseCost: 50, requires: 'water-mist',
     description: 'Call a towering wave down on the battlefield.',
     role: 'Area wave',
-    effect: 'Hits every foe and washes away the boosts they have built up.',
+    effect: 'Crashes over every foe and knocks them back (+10% walking while fighting).',
+    battle: { cooldown: 7, mana: 16, target: 'all', damageMult: 1, control: 0.1 },
     stat: { label: 'Power', base: 38, perLevel: 8 },
   },
 ];
@@ -99,26 +125,38 @@ export const MANA_UPGRADES: UpgradeDef[] = [
     id: 'mana-pool', kind: 'mana', name: 'Mana Pool', icon: '🔮', baseCost: 15,
     description: 'Deepen your well of mana so you can cast more before resting.',
     role: 'Capacity',
-    effect: 'Raises your maximum mana, so you can cast more spells before you need to rest.',
+    effect: 'A deeper pool lets a mana-hungry loadout overspend for longer before its spells slow down.',
     stat: { label: 'Max mana', base: 100, perLevel: 10 },
   },
   {
     id: 'mana-flow', kind: 'mana', name: 'Mana Flow', icon: '💫', baseCost: 15,
     description: 'Mana returns to you faster between casts.',
     role: 'Regeneration',
-    effect: 'Restores mana at the start of each of your turns.',
+    effect: 'Mana comes back faster, so your three spells can keep casting at full speed.',
     stat: { label: 'Regen per turn', base: 5, perLevel: 1 },
   },
   {
     id: 'mana-focus', kind: 'mana', name: 'Arcane Focus', icon: '🧿', baseCost: 30, requires: 'mana-pool',
     description: 'Channel mana more efficiently, making every spell cheaper.',
     role: 'Efficiency',
-    effect: 'Lowers the mana cost of every spell you cast.',
+    effect: 'Every spell you cast costs less mana.',
     stat: { label: 'Spell cost', base: -3, perLevel: -2, suffix: '%' },
   },
 ];
 
-export const ALL_UPGRADES: UpgradeDef[] = [...SPELLS, ...MANA_UPGRADES];
+/**
+ * The Ward of Immunity: a one-off charm that keeps the wizard from falling in the dungeon.
+ * Learning it is what opens the portal, so every player studies a little before exploring.
+ */
+export const WARD: UpgradeDef = {
+  id: 'ward-immunity', kind: 'ward', name: 'Ward of Immunity', icon: '🛡️', baseCost: 30, maxLevel: 1,
+  description: 'An old warding charm. Nothing in the dungeon can truly harm you while it holds.',
+  role: 'Opens the portal',
+  effect: 'Your wizard can never fall in the dungeon: foes can only slow you down. Learning it opens the portal on the island.',
+  stat: { label: 'Protection', base: 100, perLevel: 0, suffix: '%' },
+};
+
+export const ALL_UPGRADES: UpgradeDef[] = [...SPELLS, ...MANA_UPGRADES, WARD];
 
 const UPGRADE_INDEX = new Map(ALL_UPGRADES.map((u) => [u.id, u]));
 

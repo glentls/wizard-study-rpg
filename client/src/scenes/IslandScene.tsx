@@ -1,14 +1,17 @@
 import { Hotspot, SceneLabel } from '../components/Hotspot';
+import { dungeonUnlocked } from '../game/state';
 import { useGame } from '../game/store';
 import type { Nav } from './nav';
 
 /**
  * The floating island. On the title screen it is zoomed out with the game title over it;
  * tapping anywhere zooms in and the buildings become clickable.
- * MVP buildings: Laboratory (study) and Library (spells). The portal is under construction.
+ * Buildings: Laboratory (study), Library (spells) and the dungeon portal, which opens once the
+ * Ward of Immunity is learned.
  */
 export function IslandScene({ zoomed, onTapTitle, nav }: { zoomed: boolean; onTapTitle: () => void; nav: Nav }) {
-  const { toast } = useGame();
+  const { state, toast } = useGame();
+  const open = dungeonUnlocked(state);
 
   return (
     <div
@@ -86,27 +89,38 @@ export function IslandScene({ zoomed, onTapTitle, nav }: { zoomed: boolean; onTa
             <Tree x={590} y={700} s={0.6} />
             <Tree x={385} y={700} s={0.65} />
 
-            {/* Portal: under construction */}
+            {/* Dungeon portal: sealed until the Ward of Immunity is learned in the Library. */}
             <Hotspot
-              label="Portal (under construction)"
-              disabled
+              label={open ? 'Enter the dungeon portal' : 'Dungeon portal (sealed: learn the Ward of Immunity first)'}
+              disabled={!open}
               inactive={!zoomed}
-              onActivate={() => toast('🚧 The portal is still under construction. Check back soon!')}
-              className="building building--portal"
+              onActivate={(el) =>
+                open ? nav.go('dungeon', el) : toast('🛡️ The portal is sealed. Learn the Ward of Immunity (Library → Mana Scrolls) to enter the dungeon.')
+              }
+              className={`building building--portal${open ? ' building--portal-open' : ''}`}
             >
               <path d="M440 548 L440 450 Q440 395 500 395 Q560 395 560 450 L560 548 Z" fill="url(#stone)" />
-              <path d="M455 548 L455 455 Q455 412 500 412 Q545 412 545 455 L545 548 Z" fill="url(#portalGlow)" className="portal-swirl" opacity={0.45} />
-              <rect x={425} y={470} width={150} height={10} rx={3} fill="#c08a4a" transform="rotate(-12 500 475)" />
-              <rect x={425} y={500} width={150} height={10} rx={3} fill="#c08a4a" transform="rotate(10 500 505)" />
-              <g transform="translate(500 528)">
-                <rect x={-44} y={-14} width={88} height={26} rx={4} fill="#facc15" stroke="#1f1f1f" strokeWidth={2} />
-                <text y={4} textAnchor="middle" fontSize={11} fontWeight={700} fill="#1f1f1f">
-                  UNDER CONSTRUCTION
-                </text>
-              </g>
+              <path
+                d="M455 548 L455 455 Q455 412 500 412 Q545 412 545 455 L545 548 Z"
+                fill="url(#portalGlow)"
+                className={open ? 'portal-swirl portal-swirl--open' : 'portal-swirl'}
+                opacity={open ? 0.95 : 0.4}
+              />
+              {open ? (
+                <g className="portal-runes">
+                  <circle cx={500} cy={478} r={28} fill="none" stroke="#f5d0fe" strokeWidth={3} strokeDasharray="5 7" />
+                  <circle cx={500} cy={478} r={14} fill="#f5d0fe" opacity={0.5} />
+                </g>
+              ) : (
+                <>
+                  {/* chains and a ward-shaped lock */}
+                  <path d="M445 440 L555 530 M555 440 L445 530" stroke="#9ca3af" strokeWidth={6} strokeDasharray="10 4" />
+                  <path d="M500 462 l20 8 v14 q0 16 -20 24 q-20 -8 -20 -24 v-14 Z" fill="#facc15" stroke="#1f1f1f" strokeWidth={2} />
+                </>
+              )}
               {zoomed && (
-                <SceneLabel x={500} y={380} size={24} className="scene-label--muted">
-                  Portal
+                <SceneLabel x={500} y={380} size={24} className={open ? '' : 'scene-label--muted'}>
+                  {open ? 'Dungeon' : 'Portal · sealed'}
                 </SceneLabel>
               )}
             </Hotspot>
