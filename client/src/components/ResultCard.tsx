@@ -2,6 +2,9 @@ import { BREAK_MINUTES, EARLY_END_REWARD_RATE } from '../game/config';
 import { potionDef } from '../game/content';
 import { duration } from '../game/format';
 import type { SessionResult } from '../game/state';
+import { PixelWizard } from '../pixel/characters';
+import { PixelIcon } from '../pixel/icons';
+import { PixelButton, PixelPanel } from '../pixel/PixelUI';
 import { Modal } from './ui';
 
 /** Shown after a session: time studied, XP and gold earned, any level up, then the break choice. */
@@ -14,13 +17,16 @@ export function ResultCard({ result, xpUnspent, onBreak, onSkip }: { result: Ses
 
   return (
     <Modal className="result-card" labelledBy="result-title">
+      <div className="result-card__wizard" aria-hidden="true">
+        <PixelWizard mode={nothing ? 'idle' : 'cheer'} scale={5} />
+      </div>
       <p className="result-card__kicker">{result.completed ? 'Session complete' : 'Session ended early'}</p>
       <h2 id="result-title" className="result-card__time">
         {nothing ? 'Less than a minute' : duration(result.minutes)}
       </h2>
       {potion && (
         <p className="result-card__potion">
-          <span className="potion-dot" style={{ background: potion.color }} aria-hidden="true" /> You brewed a <strong>{potion.name}</strong>
+          <PixelIcon name="potion" scale={3} className="result-card__potion-icon" style={{ filter: `drop-shadow(0 0 6px ${potion.color})` }} /> You brewed a <strong>{potion.name}</strong>
         </p>
       )}
 
@@ -28,27 +34,27 @@ export function ResultCard({ result, xpUnspent, onBreak, onSkip }: { result: Ses
         <p className="note">Study for at least one minute to earn XP and gold.</p>
       ) : (
         <ul className="rewards">
-          <li className="reward reward--xp">
+          <PixelPanel as="li" variant="paper" className="reward reward--xp">
             <span className="reward__icon" aria-hidden="true">
-              ✨
+              <PixelIcon name="xp" scale={4} />
             </span>
             <span className="reward__value">+{result.xp} XP</span>
             {result.bonusXp > 0 && <span className="reward__note">includes +{result.bonusXp} focus bonus</span>}
             {halved && <span className="reward__note reward__note--penalty">{pct}% kept for ending early</span>}
-          </li>
-          <li className="reward reward--gold">
+          </PixelPanel>
+          <PixelPanel as="li" variant="paper" className="reward reward--gold">
             <span className="reward__icon" aria-hidden="true">
-              🪙
+              <PixelIcon name="coin" scale={4} />
             </span>
             <span className="reward__value">+{result.gold} gold</span>
             {halved && <span className="reward__note reward__note--penalty">{pct}% kept for ending early</span>}
-          </li>
+          </PixelPanel>
         </ul>
       )}
 
       {leveled && (
         <p className="level-up" role="status">
-          <span aria-hidden="true">⭐</span> Level up! You are now level {result.levelAfter}
+          <PixelIcon name="star" scale={3} /> Level up! You are now level {result.levelAfter}
         </p>
       )}
       {halved && <p className="note">Ending early halves your rewards. Finish the full session to keep everything, brew a potion and earn the focus bonus.</p>}
@@ -56,17 +62,17 @@ export function ResultCard({ result, xpUnspent, onBreak, onSkip }: { result: Ses
 
       <div className="modal__actions modal__actions--stack">
         {nothing ? (
-          <button type="button" className="btn btn--primary" onClick={onSkip} autoFocus>
+          <PixelButton variant="gold" icon="back" block onClick={onSkip} autoFocus>
             Back to the lab
-          </button>
+          </PixelButton>
         ) : (
           <>
-            <button type="button" className="btn btn--primary btn--big" onClick={onBreak} autoFocus>
-              ☕ Take a {BREAK_MINUTES}-minute break
-            </button>
-            <button type="button" className="btn btn--ghost" onClick={onSkip}>
+            <PixelButton variant="gold" size="lg" icon="tea" block onClick={onBreak} autoFocus>
+              Take a {BREAK_MINUTES}-minute break
+            </PixelButton>
+            <PixelButton variant="parchment" block onClick={onSkip}>
               Skip break
-            </button>
+            </PixelButton>
           </>
         )}
       </div>

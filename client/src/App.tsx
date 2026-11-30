@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Hud } from './components/Hud';
 import { NamePrompt } from './components/NamePrompt';
-import { primeAudio } from './game/sound';
+import { PixelTransition } from './components/PixelTransition';
+import { playWhoosh, primeAudio, setUiSound } from './game/sound';
 import { useGame } from './game/store';
 import { IslandScene } from './scenes/IslandScene';
 import { LabScene } from './scenes/LabScene';
@@ -13,8 +14,9 @@ type Phase = 'idle' | 'out' | 'in';
 const TRANSITION_MS = 450;
 
 /**
- * Scene director. Scenes swap with a camera zoom towards whatever was clicked
- * (zooming into a building) or back out again (returning to the island).
+ * Scene director. Scenes swap with a stepped pixel zoom towards whatever was clicked (zooming
+ * into a building) or back out again, under a chunky pixel-block iris (PixelTransition).
+ * Contract: TRANSITION_MS out, swap, TRANSITION_MS in; `busy` blocks overlapping navigations.
  */
 export function App() {
   const { state, dispatch } = useGame();
@@ -48,6 +50,7 @@ export function App() {
       const goingDeeper = islandish(scene) && !islandish(to);
       setDirection(goingDeeper || to === 'profile' ? 'in' : 'out');
       busy.current = true;
+      playWhoosh();
       setPhase('out');
       setTimeout(() => {
         setScene(to);
@@ -62,6 +65,8 @@ export function App() {
   );
 
   const nav: Nav = useMemo(() => ({ go, back: () => go(returnTo.current) }), [go]);
+
+  useEffect(() => setUiSound(state.settings.sound), [state.settings.sound]);
 
   // If a session is running, always show the lab (e.g. another tab started one).
   useEffect(() => {
@@ -81,7 +86,7 @@ export function App() {
     <div className="app">
       {showHud && <Hud onProfile={() => go('profile')} />}
       <main
-        className={`stage stage--${phase} stage--dir-${direction}`}
+        className={`stage px-stage--${phase} px-stage--dir-${direction}`}
         style={{ ['--ox' as string]: `${origin.x}%`, ['--oy' as string]: `${origin.y}%` }}
         aria-busy={phase !== 'idle'}
       >
@@ -90,6 +95,7 @@ export function App() {
         {scene === 'library' && <LibraryScene nav={nav} />}
         {scene === 'profile' && <ProfileScene nav={nav} />}
       </main>
+      <PixelTransition phase={phase} direction={direction} origin={origin} ms={TRANSITION_MS} />
 
       {askName && (
         <NamePrompt

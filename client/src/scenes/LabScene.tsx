@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { HoldButton } from '../components/HoldButton';
 import { Hourglass } from '../components/Hourglass';
 import { ResultCard } from '../components/ResultCard';
 import { SessionSetup } from '../components/SessionSetup';
-import { WizardDefs, WizardSprite, type WizardMode } from '../components/WizardSprite';
 import { EARLY_END_REWARD_RATE, HOLD_TO_END_MS } from '../game/config';
 import { potionDef } from '../game/content';
 import { clock } from '../game/format';
@@ -11,26 +10,57 @@ import { playEndEarly, playHoldTick, playStart, primeAudio } from '../game/sound
 import { newId, useGame, useNow } from '../game/store';
 import { breakRemainingMs, isSessionDue, sessionProgress, studiedMinutes, type Station } from '../game/state';
 import { BASE_TITLE, useTabAlert } from '../game/tab';
+import type { WizardFrame } from '../pixel/characters';
+import { PixelIcon } from '../pixel/icons';
+import { P } from '../pixel/palette';
+import { PixelButton, PixelPanel, Ribbon } from '../pixel/PixelUI';
+import { gridUrl } from '../pixel/sprite';
+import { SpriteStackScene, type Projection, type StackObject } from '../pixel/SpriteStackScene';
+import {
+  LAB_CANDLES,
+  ROOM,
+  labBackWall,
+  labBookshelf,
+  labCauldron,
+  labCrates,
+  labCrystal,
+  labEnchant,
+  labFloor,
+  labJarShelf,
+  labPotionRack,
+  labSideWall,
+  labTable,
+} from '../pixel/models/rooms';
 import type { Nav } from './nav';
+import { ROOM_ANGLE, ROOM_TILT, dot, flame, glow, motes, nightBackground, ring, runeLines, useRoomCamera, useTick, wizardFrame } from './roomFx';
+import './rooms.css';
 
-/** Where the wizard stands in each mode (scene units, at the feet). */
+type Mode = 'idle' | 'work' | 'chill' | 'cheer';
+
+/** Where the wizard stands in each mode (world voxels, at the feet). */
 const SPOTS = {
-  idle: { x: 360, y: 715 },
-  potion: { x: 300, y: 690 },
-  enchant: { x: 700, y: 690 },
-  chill: { x: 640, y: 728 },
-  cheer: { x: 360, y: 715 },
+  idle: { x: -10, y: 15 },
+  potion: { x: -17, y: 12 },
+  enchant: { x: 18, y: 12 },
+  chill: { x: 14, y: 22 },
+  cheer: { x: -9, y: 16 },
 };
+const CAULDRON = { x: -30, y: 8 };
+const ENCHANT = { x: 31, y: 6 };
+const TABLE_TOP = 10;
 
 const FLIP_MS = 1100;
 const CELEBRATE_MS = 2300;
 
+const POTION_GRID = ['...oooo...', '...owwo...', '...occo...', '..occcco..', '.occlcccco', 'occllcccco', 'occlccccco', 'occcccccco', 'occcccccco', '.occcccco.', '..oooooo..'];
+
 /**
- * The laboratory, where studying happens.
- * Idle: the wizard looks around, and a "Start session" button opens the study-time pop-up.
- * Studying (focus mode): the HUD disappears, the hourglass flips and its sand falls for the whole
- * session while the wizard works at a station. Done: a potion pops out, then the rewards card,
- * then an optional break.
+ * The laboratory, where studying happens: a sprite-stacked pixel diorama (plank floor, brick walls,
+ * a candle-lit table with a rune circle and the hourglass, a cauldron and an enchantment pedestal).
+ * Idle: the wizard looks around, and "Start session" opens the study-time pop-up.
+ * Studying (focus mode): the HUD disappears, the room dims, the hourglass flips and its sand falls for
+ * the whole session while the wizard works at a station. Done: a potion pops out, then the rewards
+ * card, then an optional break.
  */
 export function LabScene({ nav }: { nav: Nav }) {
   const { state, dispatch } = useGame();
@@ -98,7 +128,7 @@ export function LabScene({ nav }: { nav: Nav }) {
   const progress = session ? sessionProgress(session, now) : 1;
   const remainingMs = session ? (session.plannedMinutes - studiedMinutes(session, now)) * 60_000 : 0;
 
-  let mode: WizardMode = 'idle';
+  let mode: Mode = 'idle';
   let spot = SPOTS.idle;
   if (session) {
     mode = 'work';
@@ -112,181 +142,113 @@ export function LabScene({ nav }: { nav: Nav }) {
   }
   const facing: 1 | -1 = session?.station === 'potion' ? -1 : 1;
   const potion = result?.potion ? potionDef(result.potion) : null;
+  const station = session?.station ?? null;
+  const focus = session !== null;
+
+  // ------------------------------------------------------------ the diorama
+  const cam = useRoomCamera(ROOM.w, ROOM.d, ROOM.wall);
+  const tick = useTick(220);
+  const frame = wizardFrameFor(mode, tick);
+  const hop = mode === 'cheer' && tick % 2 === 0 ? 3 : 0;
+  const canStart = !session && !result;
+
+  const objects = useMemo<StackObject[]>(
+    () => [
+      { id: 'floor', model: labFloor(), x: 0, y: 0, ground: true },
+      { id: 'wall-n', model: labBackWall(), x: -1, y: -38, ground: true },
+      { id: 'wall-w', model: labSideWall(), x: -52, y: 0, ground: true },
+      { id: 'books', model: labBookshelf(), x: -30, y: -32 },
+      { id: 'jars', model: labJarShelf(), x: 30, y: -32 },
+      { id: 'rack', model: labPotionRack(), x: -47, y: -16, rot: -Math.PI / 2 },
+      { id: 'crates', model: labCrates(), x: -41, y: 26 },
+      {
+        id: 'table',
+        model: labTable(),
+        x: 0,
+        y: 0,
+        ...(canStart ? { label: 'Start session', ariaLabel: 'Turn the hourglass: start a study session', onActivate: () => setSetupOpen(true) } : {}),
+      },
+      { id: 'cauldron', model: labCauldron(), ...CAULDRON },
+      { id: 'enchant', model: labEnchant(), ...ENCHANT },
+      { id: 'crystal', model: labCrystal(), ...ENCHANT, z: 15, spin: station === 'enchant' ? 2.4 : 0.9, bob: 1.5 },
+      { id: 'wizard', billboard: wizardFrame(frame, facing), x: spot.x, y: spot.y, z: hop },
+    ],
+    [frame, facing, spot.x, spot.y, hop, station, canStart],
+  );
+
+  const overlay = (ctx: CanvasRenderingContext2D, p: Projection) => drawLabFx(ctx, p, { station, running: focus, celebrating, chill: mode === 'chill', spot });
+  const underlay = (ctx: CanvasRenderingContext2D, p: Projection) => {
+    // The moon, visible only through the window hole in the back wall.
+    const m = p.project(4, -40, 27);
+    const r = Math.max(3, Math.round(3 * p.zoom));
+    glow(ctx, m.x, m.y, r * 4, 'rgba(180, 200, 255, 0.5)', 0.6);
+    for (let dy = -r; dy <= r; dy++) {
+      const w = Math.round(Math.sqrt(r * r - dy * dy));
+      ctx.fillStyle = dy < -r / 3 ? '#fffbe0' : '#f3e7b0';
+      ctx.fillRect(m.x - w, m.y + dy, w * 2, 1);
+    }
+  };
+
+  // Screen anchor of the table top (the table sits at the world origin, the camera's centre).
+  const anchorY = (cam.offsetY - TABLE_TOP * cam.zoom) * cam.pixelSize;
+  const hgScale = cam.zoom * cam.pixelSize * 0.8;
 
   return (
-    <div className={`room lab${session ? ' lab--focus' : ''}`}>
-      <svg className="room__svg" viewBox="0 0 1000 800" preserveAspectRatio="xMidYMid meet" role="img" aria-label="The laboratory: a round table with a giant hourglass, a potion station and an enchantment station">
-        <defs>
-          <WizardDefs />
-          <linearGradient id="labWall" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#1d1640" />
-            <stop offset="1" stopColor="#2e2360" />
-          </linearGradient>
-          <linearGradient id="labFloor" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#3b2a4f" />
-            <stop offset="1" stopColor="#1f1630" />
-          </linearGradient>
-          <pattern id="bricks" width="80" height="40" patternUnits="userSpaceOnUse">
-            <path d="M0 0 H80 M0 20 H80 M40 0 V20 M0 20 V40 M80 20 V40" stroke="#ffffff" strokeOpacity="0.05" strokeWidth="2" fill="none" />
-          </pattern>
-          <radialGradient id="tableTop" cx="0.5" cy="0.4" r="0.6">
-            <stop offset="0" stopColor="#9a6a43" />
-            <stop offset="1" stopColor="#5e3a20" />
-          </radialGradient>
-          <radialGradient id="candle">
-            <stop offset="0" stopColor="#fff7c2" />
-            <stop offset="1" stopColor="#fbbf24" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="rays">
-            <stop offset="0" stopColor="#fff7c2" stopOpacity="0.9" />
-            <stop offset="1" stopColor="#fff7c2" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-
-        {/* room */}
-        <rect width={1000} height={560} fill="url(#labWall)" />
-        <rect width={1000} height={560} fill="url(#bricks)" />
-        <rect y={540} width={1000} height={260} fill="url(#labFloor)" />
-        <ellipse cx={500} cy={690} rx={420} ry={80} fill="#4c1d95" opacity={0.35} />
-
-        {/* windows */}
-        {[150, 850].map((x) => (
-          <g key={x}>
-            <path d={`M${x - 60} 330 V180 Q${x - 60} 110 ${x} 110 Q${x + 60} 110 ${x + 60} 180 V330 Z`} fill="#0b1033" stroke="#6b5aa8" strokeWidth={8} />
-            <path d={`M${x} 110 V330 M${x - 60} 220 H${x + 60}`} stroke="#6b5aa8" strokeWidth={5} />
-            <circle cx={x + 25} cy={160} r={14} fill="#fef9c3" opacity={x === 150 ? 1 : 0} />
-            <circle cx={x - 25} cy={260} r={2} fill="#fff" className="twinkle" />
-            <circle cx={x + 30} cy={290} r={2} fill="#fff" className="twinkle twinkle--2" />
-          </g>
-        ))}
-
-        {/* shelves with jars */}
-        <g>
-          <rect x={330} y={170} width={340} height={12} rx={3} fill="#6b4423" />
-          <rect x={330} y={270} width={340} height={12} rx={3} fill="#6b4423" />
-          {[
-            [355, '#f472b6'],
-            [400, '#60a5fa'],
-            [450, '#4ade80'],
-            [560, '#facc15'],
-            [610, '#c084fc'],
-            [645, '#fb923c'],
-          ].map(([x, c]) => (
-            <g key={x as number}>
-              <rect x={(x as number) - 12} y={132} width={24} height={38} rx={6} fill={c as string} opacity={0.75} />
-              <rect x={(x as number) - 7} y={124} width={14} height={9} rx={2} fill="#a16207" />
-            </g>
-          ))}
-          {[370, 395, 420, 600, 625, 650].map((x, i) => (
-            <rect key={x} x={x - 10} y={226 + (i % 2) * 6} width={20} height={44 - (i % 2) * 6} rx={2} fill={['#7c3aed', '#b91c1c', '#0f766e'][i % 3]} />
-          ))}
-        </g>
-
-        {/* candles */}
-        {[90, 910].map((x) => (
-          <g key={x}>
-            <circle cx={x} cy={420} r={40} fill="url(#candle)" className="flicker" />
-            <rect x={x - 6} y={425} width={12} height={40} rx={3} fill="#fef3c7" />
-            <ellipse cx={x} cy={418} rx={4} ry={9} fill="#fbbf24" className="flicker" />
-          </g>
-        ))}
-
-        {/* potion station (left) */}
-        <g className={`station${session?.station === 'potion' ? ' station--active' : ''}`}>
-          <ellipse cx={190} cy={655} rx={85} ry={18} fill="rgba(0,0,0,0.3)" />
-          <path d="M120 580 Q115 650 190 660 Q265 650 260 580 Z" fill="#23202e" />
-          <ellipse cx={190} cy={580} rx={72} ry={16} fill="#3f3a52" />
-          <ellipse cx={190} cy={582} rx={62} ry={11} fill="#4ade80" className="brew" />
-          <circle cx={170} cy={575} r={6} fill="#bbf7d0" className="bubble" />
-          <circle cx={205} cy={572} r={4} fill="#bbf7d0" className="bubble bubble--2" />
-          <circle cx={188} cy={578} r={5} fill="#bbf7d0" className="bubble bubble--3" />
-          <path d="M150 668 L140 690 M230 668 L240 690" stroke="#23202e" strokeWidth={8} strokeLinecap="round" />
-          <text x={190} y={735} className="station-label" textAnchor="middle">
-            Potion station
-          </text>
-        </g>
-
-        {/* enchantment station (right) */}
-        <g className={`station${session?.station === 'enchant' ? ' station--active' : ''}`}>
-          <ellipse cx={810} cy={660} rx={80} ry={16} fill="rgba(0,0,0,0.3)" />
-          <path d="M760 660 L775 590 H845 L860 660 Z" fill="#4a3366" />
-          <rect x={750} y={575} width={120} height={18} rx={4} fill="#6d4c8f" />
-          <g className="rune-circle">
-            <circle cx={810} cy={530} r={38} fill="none" stroke="#a78bfa" strokeWidth={3} strokeDasharray="6 6" />
-            <circle cx={810} cy={530} r={24} fill="none" stroke="#c4b5fd" strokeWidth={2} />
-            <path d="M810 506 L831 542 H789 Z" fill="none" stroke="#e9d5ff" strokeWidth={2} />
-          </g>
-          <rect x={790} y={560} width={40} height={14} rx={2} fill="#fef3c7" />
-          <text x={810} y={735} className="station-label" textAnchor="middle">
-            Enchantment station
-          </text>
-        </g>
-
-        {/* round table with the giant hourglass */}
-        <g>
-          <ellipse cx={500} cy={655} rx={215} ry={30} fill="rgba(0,0,0,0.35)" />
-          <path d="M300 580 V615 Q500 680 700 615 V580 Z" fill="#4a2c17" />
-          <rect x={470} y={600} width={60} height={55} fill="#3d2412" />
-          <ellipse cx={500} cy={580} rx={205} ry={52} fill="url(#tableTop)" />
-          <ellipse cx={500} cy={580} rx={170} ry={38} fill="none" stroke="#c4a07a" strokeOpacity={0.25} strokeWidth={3} />
-          {/* little props on the table */}
-          <rect x={345} y={562} width={36} height={10} rx={2} fill="#7c3aed" transform="rotate(-8 363 567)" />
-          <rect x={348} y={552} width={30} height={10} rx={2} fill="#0f766e" transform="rotate(-4 363 557)" />
-          <path d="M630 570 l10 -28 h8 l10 28 Z" fill="#f472b6" opacity={0.8} />
-        </g>
-
-        <g transform="translate(500 425)">
-          {celebrating && <circle r={150} fill="url(#rays)" className="rays" />}
-          <Hourglass progress={progress} running={session !== null} flipping={flipping} done={celebrating} />
-        </g>
-
-        {/* potion popping out at the end of a session */}
-        {celebrating && potion && (
-          <g transform="translate(500 250)">
-            <g className="potion-pop">
-              <path d="M-14 -60 H14 V-30 Q42 -14 42 16 Q42 52 0 52 Q-42 52 -42 16 Q-42 -14 -14 -30 Z" fill={potion.color} stroke="#fff" strokeWidth={4} />
-              <rect x={-18} y={-72} width={36} height={14} rx={4} fill="#a16207" />
-              <path d="M-26 6 Q0 18 26 6" fill="none" stroke="#fff" strokeOpacity={0.6} strokeWidth={4} />
-              <circle cx={-14} cy={0} r={6} fill="#fff" opacity={0.7} />
-            </g>
-            {[0, 60, 120, 180, 240, 300].map((a) => (
-              <circle key={a} r={6} fill="#fde68a" className="spark" style={{ ['--a' as string]: `${a}deg` }} />
-            ))}
-          </g>
-        )}
-
-        {/* the wizard */}
-        <g className="wizard-pos" style={{ transform: `translate(${spot.x}px, ${spot.y}px)` }}>
-          <WizardSprite mode={mode} facing={facing} />
-          {mode === 'work' && (
-            <g className="work-sparks" transform={`translate(${facing * 60} -75)`}>
-              <circle r={4} fill="#fde68a" />
-              <circle r={3} fill="#a7f3d0" />
-              <circle r={3} fill="#c4b5fd" />
-            </g>
+    <div className={`room lab rm-room${focus ? ' rm-room--focus' : ''}`}>
+      <SpriteStackScene
+        objects={objects}
+        pixelSize={cam.pixelSize}
+        zoom={cam.zoom}
+        tilt={ROOM_TILT}
+        initialAngle={ROOM_ANGLE}
+        rotatable={false}
+        offsetY={Math.round(cam.offsetY)}
+        background={LAB_BG}
+        underlay={underlay}
+        overlay={overlay}
+        className="rm-scene"
+        ariaLabel="The laboratory: a candle-lit round table with a giant hourglass and a glowing rune circle, a bubbling cauldron, an enchantment pedestal with a floating crystal, and bookshelves under a night-sky window"
+      >
+        <div className="rm-anchor" style={{ top: `calc(50% + ${anchorY}px)` }}>
+          {celebrating && <span className="rm-rays" aria-hidden="true" />}
+          <Hourglass progress={progress} running={focus} flipping={flipping} done={celebrating} scale={hgScale} />
+          {celebrating && potion && (
+            <span className="rm-potion" style={{ bottom: 25 * hgScale + 8 }} aria-hidden="true">
+              <img src={gridUrl(POTION_GRID, { o: P.outline, w: P.woodPale, c: potion.color, l: '#ffffff' })} width={10 * hgScale * 0.9} height={11 * hgScale * 0.9} alt="" className="px-pixelated" />
+              {[0, 60, 120, 180, 240, 300].map((a) => (
+                <span key={a} className="rm-spark" style={{ ['--a' as string]: `${a}deg` }} />
+              ))}
+            </span>
           )}
-        </g>
-      </svg>
+        </div>
+      </SpriteStackScene>
+      <div className="rm-vignette" aria-hidden="true" />
 
       {/* ---------- UI layers ---------- */}
 
       {!session && !result && (
-        <div className="room__top">
-          <button type="button" className="btn btn--ghost back-btn" onClick={(e) => nav.go('island', e.currentTarget)}>
-            <span aria-hidden="true">←</span> Island
-          </button>
+        <div className="rm-top">
+          <PixelButton variant="wood" size="sm" icon="back" onClick={(e) => nav.go('island', e.currentTarget)}>
+            Island
+          </PixelButton>
         </div>
       )}
 
       {session && (
-        <div className="focus-ui">
-          <div className="focus-ui__timer" role="timer" aria-live="off" aria-label="Time remaining">
-            {clock(remainingMs)}
-          </div>
-          <p className="focus-ui__caption">
-            {flipping ? 'The hourglass turns…' : `${state.name ?? 'Your wizard'} is ${session.station === 'potion' ? 'brewing at the potion station' : 'enchanting at the enchantment station'}`}
-          </p>
-          <div className="focus-ui__end">
+        <div className="rm-focus">
+          <PixelPanel variant="ornate-night" className="rm-focus__timer-box px-panel--shadow">
+            <PixelIcon name="hourglass" scale={3} />
+            <span className="rm-focus__timer" role="timer" aria-live="off" aria-label="Time remaining">
+              {clock(remainingMs)}
+            </span>
+          </PixelPanel>
+          <PixelPanel variant="night" className="rm-focus__caption">
+            <PixelIcon name={session.station === 'potion' ? 'flask' : 'wand'} scale={2} />
+            <span>
+              {flipping ? 'The hourglass turns…' : `${state.name ?? 'Your wizard'} is ${session.station === 'potion' ? 'brewing at the potion station' : 'enchanting at the enchantment station'}`}
+            </span>
+          </PixelPanel>
+          <div className="rm-focus__end">
             <HoldButton
               holdMs={HOLD_TO_END_MS}
               label="End session early: press and hold"
@@ -295,45 +257,49 @@ export function LabScene({ nav }: { nav: Nav }) {
             >
               Hold to end session
             </HoldButton>
-            <p id="hold-btn-hint" className="focus-ui__end-hint">
+            <PixelPanel variant="night" as="p" id="hold-btn-hint" className="rm-focus__hint">
               Ending early keeps only {Math.round(EARLY_END_REWARD_RATE * 100)}% of the XP and gold, with no potion or bonus.
-            </p>
+            </PixelPanel>
           </div>
         </div>
       )}
 
       {celebrating && (
-        <div className="celebrate" role="status">
-          <p className="celebrate__title">Session complete!</p>
+        <div className="rm-celebrate" role="status">
+          <Ribbon as="p" color="purple" className="rm-celebrate__ribbon">
+            Session complete!
+          </Ribbon>
         </div>
       )}
 
       {!session && !result && (
-        <div className="room__bottom">
+        <div className="rm-bottom">
           {onBreak ? (
-            <div className="break-panel parchment">
-              <div className="break-panel__time">
-                <p className="break-panel__label">☕ Break time</p>
-                <p className="break-panel__timer" role="timer">
+            <PixelPanel variant="ornate-parchment" className="rm-break px-panel--shadow">
+              <div className="rm-break__time">
+                <p className="rm-break__label">
+                  <PixelIcon name="tea" scale={3} /> Break time
+                </p>
+                <p className="rm-break__timer" role="timer">
                   {clock(breakRemainingMs(state, now))}
                 </p>
               </div>
-              <div className="break-panel__body">
-                <p className="break-panel__hint">Stretch, drink some water, rest your eyes. Or spend your XP in the Library.</p>
-                <div className="break-panel__actions">
-                <button type="button" className="btn btn--ghost" onClick={() => dispatch({ type: 'skipBreak' })}>
-                  Skip break
-                </button>
-                <button type="button" className="btn btn--primary" onClick={() => setSetupOpen(true)}>
-                  Start next session
-                </button>
+              <div className="rm-break__body">
+                <p className="rm-break__hint">Stretch, drink some water, rest your eyes. Or spend your XP in the Library.</p>
+                <div className="rm-break__actions">
+                  <PixelButton variant="parchment" size="sm" onClick={() => dispatch({ type: 'skipBreak' })}>
+                    Skip break
+                  </PixelButton>
+                  <PixelButton variant="gold" size="sm" icon="play" onClick={() => setSetupOpen(true)}>
+                    Start next session
+                  </PixelButton>
                 </div>
               </div>
-            </div>
+            </PixelPanel>
           ) : (
-            <button type="button" className="btn btn--primary btn--huge start-btn" onClick={() => setSetupOpen(true)}>
-              <span aria-hidden="true">⏳</span> Start session
-            </button>
+            <PixelButton variant="gold" size="xl" icon="hourglass" className="rm-start" onClick={() => setSetupOpen(true)}>
+              Start session
+            </PixelButton>
           )}
         </div>
       )}
@@ -350,4 +316,129 @@ export function LabScene({ nav }: { nav: Nav }) {
       )}
     </div>
   );
+}
+
+const LAB_BG = nightBackground('#0b0820', '#1e1538');
+
+/** Sprite frame for the current mode: blinks when idle, stirs while working, hops when cheering, dozes on a break. */
+function wizardFrameFor(mode: Mode, tick: number): WizardFrame {
+  switch (mode) {
+    case 'work':
+      return tick % 4 < 2 ? 'work' : 'idle';
+    case 'cheer':
+      return 'cheer';
+    case 'chill':
+      return tick % 40 > 24 ? 'sleep' : tick % 16 === 0 ? 'blink' : 'idle';
+    default:
+      return tick % 18 === 0 || tick % 47 === 0 ? 'blink' : 'idle';
+  }
+}
+
+/** Candle flames, rune circle, bubbles, sparks, moonbeam and dust: all pure functions of time. */
+function drawLabFx(
+  ctx: CanvasRenderingContext2D,
+  p: Projection,
+  s: { station: Station | null; running: boolean; celebrating: boolean; chill: boolean; spot: { x: number; y: number } },
+) {
+  const { t, zoom: Z } = p;
+  const u = Math.max(1, Math.round(Z));
+
+  // Moonbeam from the window across the floor, with dust motes in it.
+  const a = p.project(-8, -36, 29);
+  const b = p.project(7, -36, 29);
+  const c = p.project(16, -4, 0);
+  const d = p.project(-2, -4, 0);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = 'rgba(120, 150, 255, 0.07)';
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.lineTo(c.x, c.y);
+  ctx.lineTo(d.x, d.y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  motes(ctx, Math.min(a.x, d.x), a.y, Math.abs(c.x - a.x) + 4, Math.max(4, c.y - a.y), t, 16, '#dfe6ff', 3);
+
+  // Rune circle on the table: brighter and faster while studying.
+  const hot = s.running || s.celebrating;
+  const pulse = 0.6 + 0.4 * Math.sin(t * (hot ? 3 : 1.2));
+  const rc = hot ? '#ffb347' : 'rgba(255, 179, 71, 0.55)';
+  const center = p.project(0, 0, TABLE_TOP + 0.2);
+  glow(ctx, center.x, center.y, (hot ? 26 : 16) * Z, 'rgba(255, 150, 60, 0.45)', pulse);
+  ring(p, ctx, 0, 0, TABLE_TOP + 0.2, 11, t * (hot ? 0.6 : 0.15), rc, 3);
+  ring(p, ctx, 0, 0, TABLE_TOP + 0.2, 8.5, -t * (hot ? 0.4 : 0.1), rc);
+  runeLines(p, ctx, 0, 0, TABLE_TOP + 0.2, 8.5, -t * (hot ? 0.4 : 0.1), 5, 2, hot ? '#ffd27a' : 'rgba(255, 210, 122, 0.45)');
+
+  // Candles on the table and sconces on the west wall.
+  LAB_CANDLES.forEach(([x, y, h], i) => {
+    const q = p.project(x - 15 + 0.5, y - 15 + 0.5, TABLE_TOP + h);
+    flame(ctx, q.x, q.y, t, i + 1, Z);
+  });
+  for (const [y, i] of [
+    [-13.5, 7],
+    [14.5, 8],
+  ] as const) {
+    const q = p.project(-50.5, y, 22);
+    flame(ctx, q.x, q.y, t, i, Z, 1.4);
+  }
+
+  // Cauldron: embers below, bubbles rising (more while brewing).
+  const brewing = s.station === 'potion';
+  const ember = p.project(CAULDRON.x, CAULDRON.y + 8, 0.5);
+  glow(ctx, ember.x, ember.y, 10 * Z, 'rgba(255, 120, 40, 0.6)', 0.6 + 0.3 * Math.sin(t * 7));
+  const brew = p.project(CAULDRON.x, CAULDRON.y, 12);
+  glow(ctx, brew.x, brew.y, (brewing ? 18 : 10) * Z, 'rgba(110, 230, 120, 0.5)', 0.7);
+  const nb = brewing ? 9 : 4;
+  for (let i = 0; i < nb; i++) {
+    const ph = (t * (brewing ? 0.7 : 0.4) + i / nb) % 1;
+    const bx = CAULDRON.x + Math.sin(i * 2.7) * 4 + Math.sin(t * 2 + i) * 0.6;
+    const by = CAULDRON.y + Math.cos(i * 1.9) * 3;
+    const q = p.project(bx, by, 12 + ph * (brewing ? 14 : 8));
+    ctx.globalAlpha = 1 - ph;
+    if (ph > 0.85) {
+      dot(ctx, q.x - u, q.y, '#c8f7c8', u);
+      dot(ctx, q.x + u, q.y, '#c8f7c8', u);
+    } else dot(ctx, q.x, q.y, i % 2 ? '#bbf7d0' : '#7be37b', ph < 0.4 && i % 3 === 0 ? u * 2 : u);
+  }
+  ctx.globalAlpha = 1;
+
+  // Enchanting: sparks orbiting the crystal.
+  const enchanting = s.station === 'enchant';
+  const cr = p.project(ENCHANT.x, ENCHANT.y, 20);
+  glow(ctx, cr.x, cr.y, (enchanting ? 22 : 12) * Z, 'rgba(126, 232, 255, 0.5)', 0.6 + 0.3 * Math.sin(t * 2));
+  const ns = enchanting ? 8 : 3;
+  for (let i = 0; i < ns; i++) {
+    const ang = t * (enchanting ? 2.2 : 0.9) + (i / ns) * Math.PI * 2;
+    const q = p.project(ENCHANT.x + Math.cos(ang) * 7, ENCHANT.y + Math.sin(ang) * 7, 18 + Math.sin(t * 3 + i) * 3);
+    dot(ctx, q.x, q.y, i % 2 ? P.magic : P.magicPink, u);
+  }
+
+  // The wizard's work sparks / break-time steam.
+  const w = p.project(s.spot.x, s.spot.y, 0);
+  if (s.station) {
+    const dir = s.station === 'potion' ? -1 : 1;
+    for (let i = 0; i < 3; i++) {
+      const ph = (t * 1.6 + i / 3) % 1;
+      dot(ctx, w.x + dir * (9 + ph * 6) * Z, w.y - (8 + ph * 8) * Z, ['#fde68a', '#a7f3d0', '#c4b5fd'][i]!, u);
+    }
+  } else if (s.chill) {
+    for (let i = 0; i < 3; i++) {
+      const ph = (t * 0.5 + i / 3) % 1;
+      ctx.globalAlpha = 1 - ph;
+      dot(ctx, w.x + 9 * Z + Math.sin(t * 2 + i) * Z, w.y - (14 + ph * 10) * Z, '#e8e4ff', u);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Celebration: sparkles shooting out of the hourglass.
+  if (s.celebrating) {
+    const h = p.project(0, 0, TABLE_TOP + 20);
+    for (let i = 0; i < 16; i++) {
+      const ph = (t * 0.9 + i / 16) % 1;
+      const ang = (i / 16) * Math.PI * 2 + i;
+      dot(ctx, h.x + Math.cos(ang) * ph * 40 * Z, h.y + Math.sin(ang) * ph * 26 * Z, i % 3 ? P.goldLight : P.magicPink, u);
+    }
+  }
 }
