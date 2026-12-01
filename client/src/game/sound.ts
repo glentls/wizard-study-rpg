@@ -74,6 +74,66 @@ export function playInvest(levelUp: boolean) {
   else tone(ac, 880, t, 0.15, 0.06);
 }
 
+// ------------------------------------------------------------------ UI sound effects
+// Kept separate from the gameplay chimes: these play on hover/click everywhere, so they are
+// very quiet, throttled, and silenced by the Sound setting (App keeps setUiSound in sync).
+let uiSound = true;
+let lastHover = 0;
+
+export function setUiSound(on: boolean) {
+  uiSound = on;
+}
+
+function uiAudio(): AudioContext | null {
+  // Never create the context from a hover: browsers only allow it after a gesture.
+  if (!uiSound || !ctx || ctx.state !== 'running') return null;
+  return ctx;
+}
+
+/** Tiny tick when the pointer moves onto something interactive. */
+export function playHover() {
+  const ac = uiAudio();
+  if (!ac) return;
+  const now = performance.now();
+  if (now - lastHover < 70) return;
+  lastHover = now;
+  tone(ac, 1320, ac.currentTime, 0.04, 0.018, 'square');
+}
+
+/** Chunky 8-bit press. */
+export function playClick() {
+  if (!uiSound) return;
+  const ac = audio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  tone(ac, 660, t, 0.05, 0.04, 'square');
+  tone(ac, 990, t + 0.04, 0.06, 0.03, 'square');
+}
+
+/** Soft papery swish for opening books, scrolls and panels. */
+export function playPage() {
+  const ac = uiAudio();
+  if (!ac) return;
+  tone(ac, 380, ac.currentTime, 0.18, 0.03, 'triangle', 900);
+}
+
+/** Magical whoosh for scene transitions. */
+export function playWhoosh() {
+  const ac = uiAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  tone(ac, 200, t, 0.35, 0.035, 'triangle', 700);
+  tone(ac, 1200, t + 0.12, 0.3, 0.015, 'sine', 1800);
+}
+
+/** Dull thud for locked / unavailable things. */
+export function playDenied() {
+  const ac = uiAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  tone(ac, 180, t, 0.12, 0.05, 'square', 120);
+}
+
 /** Unlocks audio on the first user gesture (browsers block it before that). */
 export function primeAudio() {
   audio();

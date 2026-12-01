@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { EnemySprite, enemyCenterY, enemyTopY } from '../components/EnemySprite';
 import { FX_MS, SpellFx, type Fx, type FxKind, type Point } from '../components/SpellFx';
-import { Bar, Modal } from '../components/ui';
-import { WizardDefs, WizardSprite } from '../components/WizardSprite';
+import { upgradeIcon } from '../components/spellIcons';
+import { Modal } from '../components/ui';
+import { WIZARD_CENTER_Y, WIZARD_WAND_TIP, WizardSvg } from '../components/WizardSprite';
 import { DEMO_SPEED, DUNGEON_WALK_SECONDS, LOADOUT_SLOTS } from '../game/config';
 import { elementDef } from '../game/content';
 import {
@@ -22,14 +23,17 @@ import { span } from '../game/format';
 import { playCoin } from '../game/sound';
 import { dungeonPosition, dungeonUnlocked, settleDungeon, upgradeState, wizardPower, type GameState } from '../game/state';
 import { useGame, useNow } from '../game/store';
+import { PixelIcon, type IconName } from '../pixel/icons';
+import { PixelBar, PixelButton, PixelPanel } from '../pixel/PixelUI';
 import type { Nav } from './nav';
+import './rooms.css';
 
 /** Scene layout (viewBox 1000 x 800). */
 const GROUND_Y = 660;
 const WIZ_X = 190;
 const WIZ_SCALE = 0.95;
-const WAND: Point = { x: WIZ_X + 57 * WIZ_SCALE, y: GROUND_Y - 71 * WIZ_SCALE };
-const WIZ_CENTER: Point = { x: WIZ_X, y: GROUND_Y - 88 * WIZ_SCALE };
+const WAND: Point = { x: WIZ_X + WIZARD_WAND_TIP.x * WIZ_SCALE, y: GROUND_Y + WIZARD_WAND_TIP.y * WIZ_SCALE };
+const WIZ_CENTER: Point = { x: WIZ_X, y: GROUND_Y + WIZARD_CENTER_Y * WIZ_SCALE };
 /** Where enemies stand once they reach the wizard's ward (front first). */
 const SLOT_X = [320, 435, 550, 665];
 const BOSS_X = 400;
@@ -184,7 +188,7 @@ export function DungeonScene({ nav }: { nav: Nav }) {
     prev.current = { floor, dead };
     if (floor > p.floor) {
       const coins = coinsThrough(floor - 1) - coinsThrough(p.floor - 1);
-      addFx({ kind: 'coins', from: WAND, to: [{ x: WIZ_X + 140, y: GROUND_Y - 230 }], label: `+${coins} 🪙` });
+      addFx({ kind: 'coins', from: WAND, to: [{ x: WIZ_X + 140, y: GROUND_Y - 230 }], label: `+${coins} coins` });
       if (state.settings.sound && Date.now() - lastCoinSound.current > 700) {
         lastCoinSound.current = Date.now();
         playCoin();
@@ -200,13 +204,16 @@ export function DungeonScene({ nav }: { nav: Nav }) {
   // ---------------------------------------------------------------- not open yet
   if (!unlocked || !run) {
     return (
-      <div className="room dungeon">
-        <div className="room__top">
-          <button type="button" className="btn btn--ghost back-btn" onClick={(e) => nav.go('island', e.currentTarget)}>
-            <span aria-hidden="true">←</span> Island
-          </button>
+      <div className="room dungeon rm-room">
+        <div className="rm-top">
+          <PixelButton variant="wood" size="sm" icon="back" onClick={(e) => nav.go('island', e.currentTarget)}>
+            Island
+          </PixelButton>
         </div>
-        <p className="room__hint">{unlocked ? 'The portal is opening…' : 'Learn the Ward of Immunity in the Library to enter the dungeon.'}</p>
+        <PixelPanel variant="night" as="p" className="rm-hint">
+          <PixelIcon name={unlocked ? 'portal' : 'lock'} scale={2} />
+          {unlocked ? 'The portal is opening…' : 'Learn the Ward of Immunity in the Library to enter the dungeon.'}
+        </PixelPanel>
       </div>
     );
   }
@@ -221,10 +228,9 @@ export function DungeonScene({ nav }: { nav: Nav }) {
   const noAttack = power.dpsBoss <= 0;
 
   return (
-    <div className="room dungeon" style={{ ['--accent' as string]: theme.accent, background: theme.wall[1] }}>
+    <div className="room dungeon rm-room" style={{ ['--accent' as string]: theme.accent, background: theme.wall[1] }}>
       <svg className="room__svg dungeon__svg" viewBox={narrow ? '60 300 870 480' : '0 0 1000 800'} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`${theme.name}, floor ${floor}. Your wizard fights ${n} ${n === 1 ? 'enemy' : 'enemies'}.`}>
         <defs>
-          <WizardDefs />
           <linearGradient id="dgWall" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={theme.wall[0]} />
             <stop offset="1" stopColor={theme.wall[1]} />
@@ -285,7 +291,7 @@ export function DungeonScene({ nav }: { nav: Nav }) {
 
         {/* the wizard, always behind the Ward of Immunity */}
         <g transform={`translate(${WIZ_X} ${GROUND_Y}) scale(${WIZ_SCALE})`}>
-          <WizardSprite mode={walking || noAttack ? 'walk' : 'cast'} warded />
+          <WizardSvg mode={walking || noAttack ? 'walk' : 'cast'} warded />
         </g>
 
         {fx.map((f) => (
@@ -294,13 +300,13 @@ export function DungeonScene({ nav }: { nav: Nav }) {
       </svg>
 
       {/* ---------- UI ---------- */}
-      <div className="room__top dungeon__top">
-        <button type="button" className="btn btn--ghost back-btn" onClick={(e) => nav.go('island', e.currentTarget)}>
-          <span aria-hidden="true">←</span> Island
-        </button>
+      <div className="rm-top dungeon__top">
+        <PixelButton variant="wood" size="sm" icon="back" onClick={(e) => nav.go('island', e.currentTarget)}>
+          Island
+        </PixelButton>
       </div>
 
-      <section className="dungeon-panel" aria-label="Dungeon progress">
+      <PixelPanel variant="ornate-night" as="section" className="dungeon-panel px-panel--shadow" aria-label="Dungeon progress">
         <p className="dungeon-panel__theme">
           {theme.name} <span className="muted">· week of {weekLabel}</span>
         </p>
@@ -314,14 +320,14 @@ export function DungeonScene({ nav }: { nav: Nav }) {
         </p>
         <div className="dungeon-panel__pace">
           <span>Pace</span>
-          <Bar value={paceBar} max={1} className="bar--pace bar--thin" label={`Pace ${Math.round(pace * 100)}% of walking speed`} />
+          <PixelBar value={paceBar} max={1} variant="green" segments={10} className="dungeon-panel__bar" label={`Pace ${Math.round(pace * 100)}% of walking speed`} />
           <strong>{pace >= 0.995 ? '100%' : pace >= 0.1 ? `${Math.round(pace * 100)}%` : pace >= 0.001 ? `${(pace * 100).toFixed(1)}%` : '<0.1%'}</strong>
         </div>
         <p className="dungeon-panel__line muted small">
           Best {best} · resets in {span(weekEnd(weekStartOfId(run.weekId)) - now)}
           {run.demo && ' · demo run'}
         </p>
-      </section>
+      </PixelPanel>
 
       <section className="loadout" aria-label="Spell loadout">
         <div className="loadout__slots">
@@ -335,14 +341,14 @@ export function DungeonScene({ nav }: { nav: Nav }) {
               aria-label={s ? `Slot ${i + 1}: ${s.def.name}, level ${s.level}. Change spell` : `Slot ${i + 1}: empty. Choose a spell`}
             >
               <span className="loadout__icon" aria-hidden="true">
-                {s ? s.def.icon : '+'}
+                {s ? <PixelIcon name={upgradeIcon(s.def)} scale={3} /> : '+'}
               </span>
               <span className="loadout__name">{s ? s.def.name : 'Empty'}</span>
               {s && <span className="loadout__lvl">Lv {s.level}</span>}
             </button>
           ))}
         </div>
-        <p className="loadout__stats">
+        <PixelPanel variant="night" as="p" className="loadout__stats">
           {noAttack ? (
             learned.length === 0 ? (
               <>
@@ -356,14 +362,20 @@ export function DungeonScene({ nav }: { nav: Nav }) {
             )
           ) : (
             <>
-              <span title="Damage per second on a normal floor">⚔️ {Math.round(power.dpsCrowd)}/s</span>
-              <span title="Mana your spells need per second, and how much you regain" className={power.throttle < 1 ? 'warn' : ''}>
-                🔮 {power.manaNeed.toFixed(1)} / {power.manaSupply.toFixed(1)}
+              <span title="Damage per second on a normal floor">
+                <PixelIcon name="wand" scale={2} /> {Math.round(power.dpsCrowd)}/s
               </span>
-              {power.control > 0 && <span title="Share of each fight you keep walking">🌫️ {Math.round(power.control * 100)}%</span>}
+              <span title="Mana your spells need per second, and how much you regain" className={power.throttle < 1 ? 'warn' : ''}>
+                <PixelIcon name="potion" scale={2} /> {power.manaNeed.toFixed(1)} / {power.manaSupply.toFixed(1)}
+              </span>
+              {power.control > 0 && (
+                <span title="Share of each fight you keep walking">
+                  <PixelIcon name="wind" scale={2} /> {Math.round(power.control * 100)}%
+                </span>
+              )}
             </>
           )}
-        </p>
+        </PixelPanel>
         {power.throttle < 1 && !noAttack && (
           <p className="loadout__warn">Not enough mana: spells cast at {Math.round(power.throttle * 100)}% speed. Mana Scrolls fix this.</p>
         )}
@@ -389,16 +401,24 @@ export function DungeonScene({ nav }: { nav: Nav }) {
         <Modal title="The Weekly Dungeon" onClose={() => setSummary(null)} className="dungeon-intro">
           <p>Your Ward of Immunity holds, so nothing down here can hurt you. Monsters can only <strong>slow you down</strong>.</p>
           <ul className="dungeon-intro__list">
-            <li>🧙 Your wizard walks deeper <strong>on their own, all week</strong>, even while the app is closed.</li>
-            <li>👾 Every floor, enemies rush in. Your <strong>3 equipped spells</strong> clear them. Swap spells any time.</li>
-            <li>🐌 Each floor's enemies are tougher, so you'll go <strong>slower and slower</strong> the deeper you get.</li>
-            <li>📚 Study to level up your spells, and you'll be faster from that moment on.</li>
-            <li>🪙 Cleared floors pay coins. The dungeon <strong>resets every Monday</strong>.</li>
+            <IntroItem icon="user">
+              Your wizard walks deeper <strong>on their own, all week</strong>, even while the app is closed.
+            </IntroItem>
+            <IntroItem icon="wand">
+              Every floor, enemies rush in. Your <strong>3 equipped spells</strong> clear them. Swap spells any time.
+            </IntroItem>
+            <IntroItem icon="clock">
+              Each floor's enemies are tougher, so you'll go <strong>slower and slower</strong> the deeper you get.
+            </IntroItem>
+            <IntroItem icon="book">Study to level up your spells, and you'll be faster from that moment on.</IntroItem>
+            <IntroItem icon="coin">
+              Cleared floors pay coins. The dungeon <strong>resets every Monday</strong>.
+            </IntroItem>
           </ul>
           <div className="modal__actions">
-            <button type="button" className="btn btn--primary" onClick={() => setSummary(null)}>
+            <PixelButton variant="gold" icon="portal" onClick={() => setSummary(null)}>
               Begin the descent
-            </button>
+            </PixelButton>
           </div>
         </Modal>
       )}
@@ -415,15 +435,15 @@ export function DungeonScene({ nav }: { nav: Nav }) {
             {summary.coins > 0 && (
               <>
                 {' '}
-                and earned <strong>{summary.coins} 🪙</strong>
+                and earned <strong>{summary.coins} coins</strong>
               </>
             )}
             .
           </p>
           <div className="modal__actions">
-            <button type="button" className="btn btn--primary" onClick={() => setSummary(null)}>
+            <PixelButton variant="gold" icon="play" onClick={() => setSummary(null)}>
               Watch the fight
-            </button>
+            </PixelButton>
           </div>
         </Modal>
       )}
@@ -452,12 +472,12 @@ function LoadoutPicker({ slot, state, onPick, onClose }: { slot: number; state: 
                   style={d.element ? { ['--el' as string]: elementDef(d.element).color } : undefined}
                   onClick={() => onPick(d.id)}
                 >
-                  <span className="picker__icon" aria-hidden="true">
-                    {d.icon}
+                  <span className="picker__icon rm-slot" aria-hidden="true">
+                    <PixelIcon name={upgradeIcon(d)} scale={3} />
                   </span>
                   <span className="picker__body">
                     <span className="picker__name">
-                      {d.name} <span className="muted">Lv {s.level}</span> <span className="role-chip">{d.role}</span>
+                      {d.name} <span className="rm-muted">Lv {s.level}</span> <span className="rm-chip">{d.role}</span>
                     </span>
                     <span className="picker__sub">
                       {b.target === 'self' ? 'Shield' : `${Math.round(s.power * b.damageMult)} dmg ${b.target === 'all' ? 'to all' : ''}`} · every {b.cooldown}s · {b.mana} mana
@@ -472,14 +492,23 @@ function LoadoutPicker({ slot, state, onPick, onClose }: { slot: number; state: 
       )}
       <div className="modal__actions">
         {current && (
-          <button type="button" className="btn btn--secondary" onClick={() => onPick(null)}>
+          <PixelButton variant="red" size="sm" icon="close" onClick={() => onPick(null)}>
             Empty this slot
-          </button>
+          </PixelButton>
         )}
-        <button type="button" className="btn btn--ghost" onClick={onClose}>
+        <PixelButton variant="parchment" size="sm" onClick={onClose}>
           Close
-        </button>
+        </PixelButton>
       </div>
     </Modal>
+  );
+}
+
+function IntroItem({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return (
+    <li>
+      <PixelIcon name={icon} scale={2} />
+      <span>{children}</span>
+    </li>
   );
 }

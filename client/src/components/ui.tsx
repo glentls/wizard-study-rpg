@@ -1,5 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { playPage } from '../game/sound';
+import { PixelButton, PixelIconButton, Ribbon } from '../pixel/PixelUI';
 
+/** Pixel modal: an ornate parchment page that pops in with a page-turn sound. */
 export function Modal({
   title,
   children,
@@ -16,8 +19,9 @@ export function Modal({
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    playPage();
     const prev = document.activeElement as HTMLElement | null;
-    const first = ref.current?.querySelector<HTMLElement>('[autofocus], input, button:not([disabled])');
+    const first = ref.current?.querySelector<HTMLElement>('[autofocus], input, button:not([disabled]):not(.modal__close)');
     first?.focus();
     return () => prev?.focus?.();
   }, []);
@@ -32,10 +36,11 @@ export function Modal({
   return (
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose?.()}>
       <div ref={ref} className={`modal parchment ${className}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy ?? 'modal-title'}>
+        {onClose && <PixelIconButton icon="close" label="Close" variant="red" className="modal__close" onClick={onClose} />}
         {title && (
-          <h2 id="modal-title" className="modal__title">
-            {title}
-          </h2>
+          <Ribbon as="h2" color="purple" className="modal__title modal__ribbon">
+            <span id="modal-title">{title}</span>
+          </Ribbon>
         )}
         {children}
       </div>
@@ -54,8 +59,8 @@ export function Bar({ value, max, className = '', label }: { value: number; max:
 
 export function BackButton({ onClick, label = 'Back' }: { onClick: () => void; label?: string }) {
   return (
-    <button type="button" className="btn btn--ghost back-btn" onClick={onClick}>
-      <span aria-hidden="true">←</span> {label}
-    </button>
+    <PixelButton variant="wood" size="sm" icon="back" className="back-btn" onClick={onClick}>
+      {label}
+    </PixelButton>
   );
 }

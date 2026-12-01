@@ -1,0 +1,40 @@
+/* Hub island (Agent D). Sprite-stacked scene lives in .ss-scene; these are the HTML overlays. */
+.hub { position: absolute; inset: 0; background: #0c0a26; }
+.hub .ss-scene { top: var(--hud-h, 0); }
+.hub:not(.hub--zoomed) .ss-scene { top: 0; }
+
+.hub-label { display: inline-flex; align-items: center; gap: 0.4em; white-space: nowrap; }
+
+.hub-title {
+  position: absolute; top: 7%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px;
+  pointer-events: none; padding: 0 16px; text-align: center;
+  transition: opacity 0.6s ease-in-out, transform 0.8s ease-in-out;
+}
+.hub-title--hidden { opacity: 0; transform: translateY(-48px); }
+.hub-title .hub-title__ribbon {
+  margin: 0; font-family: var(--pixel-font); font-size: clamp(2rem, 8vw, 4rem); line-height: 1.1; padding: 0.2em 1.6em 0.3em; text-shadow: 0 4px 0 var(--rb-dark), 0 0 18px rgba(201,168,240,0.6); letter-spacing: 0.04em;
+  animation: hub-title-in 1s ease-in-out both, hub-float 4s ease-in-out 1s infinite;
+}
+.hub-title .hub-title__sub { font-family: var(--pixel-font); font-size: clamp(0.95rem, 2.6vw, 1.2rem); color: #e9d5ff; padding: 6px 16px; animation: hub-fade 0.8s ease-in-out 0.5s both; }
+.hub-title__tap {
+  position: fixed; left: 0; right: 0; bottom: 8%; margin: 0; display: flex; justify-content: center; align-items: center; gap: 10px;
+  font-family: var(--pixel-font); font-size: 1.1rem; letter-spacing: 0.12em; text-transform: uppercase; color: #fff8e7;
+  text-shadow: 2px 2px 0 #1a1026; animation: hub-blink 1.2s steps(1) infinite;
+}
+.hub-title--hidden .hub-title__tap { display: none; }
+
+.hub-hint {
+  position: absolute; left: 50%; bottom: 16px; translate: -50% 0; pointer-events: none;
+  display: flex; align-items: center; gap: 8px; padding: 6px 14px; font-family: var(--pixel-font); color: #e9d5ff;
+  animation: hub-fade 0.6s ease-in-out 1s both, hub-hint-out 0.6s ease-in-out 7s forwards;
+}
+
+@keyframes hub-title-in { from { opacity: 0; transform: translateY(24px) scale(0.9); } }
+@keyframes hub-float { 50% { transform: translateY(-4px); } }
+@keyframes hub-fade { from { opacity: 0; } }
+@keyframes hub-blink { 50% { opacity: 0.25; } }
+@keyframes hub-hint-out { to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-title__ribbon, .hub-title__tap, .hub-hint { animation: none; }
+}

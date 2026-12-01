@@ -1,0 +1,22 @@
+/* Pixel scene transition (App.tsx + PixelTransition). The stage zooms in chunky steps toward the
+   clicked origin while the block iris covers it, then the new scene settles back in. */
+.px-transition {
+  position: fixed; inset: 0; width: 100%; height: 100%; z-index: 60; pointer-events: none;
+  visibility: hidden;
+}
+.px-transition--on { visibility: visible; pointer-events: auto; }
+
+.px-stage--out.px-stage--dir-in > * { animation: px-cam-into-out 0.45s cubic-bezier(0.65, 0, 0.35, 1) forwards; transform-origin: var(--ox) var(--oy); }
+.px-stage--in.px-stage--dir-in > * { animation: px-cam-into-in 0.45s cubic-bezier(0.65, 0, 0.35, 1) both; }
+.px-stage--out.px-stage--dir-out > * { animation: px-cam-back-out 0.45s cubic-bezier(0.65, 0, 0.35, 1) forwards; transform-origin: var(--ox) var(--oy); }
+.px-stage--in.px-stage--dir-out > * { animation: px-cam-back-in 0.45s cubic-bezier(0.65, 0, 0.35, 1) both; }
+@keyframes px-cam-into-out { to { transform: scale(1.35); } }
+@keyframes px-cam-into-in { from { transform: scale(1.06); } }
+@keyframes px-cam-back-out { to { transform: scale(0.9); } }
+@keyframes px-cam-back-in { from { transform: scale(0.96); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .px-stage--out > *, .px-stage--in > * { animation: px-fade 0.45s ease both !important; transform: none; }
+  .px-stage--out > * { animation-direction: reverse !important; }
+  @keyframes px-fade { from { opacity: 0; } }
+}

@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { NAME_MAX_LENGTH } from '../game/config';
 import { validateName } from '../game/names';
+import { PixelWizard } from '../pixel/characters';
+import { PixelButton } from '../pixel/PixelUI';
 import { Modal } from './ui';
 
 /** First-launch pop-up: "You're a wizard, ___!" */
@@ -22,7 +24,7 @@ export function NamePrompt({ initial = '', onSubmit, onClose, title }: { initial
     <Modal onClose={onClose} className="name-prompt" labelledBy="name-title">
       <form onSubmit={submit}>
         <div className="name-prompt__hat" aria-hidden="true">
-          🧙
+          <PixelWizard mode="cheer" scale={5} />
         </div>
         <h2 id="name-title" className="modal__title">
           {title ?? (
@@ -54,13 +56,13 @@ export function NamePrompt({ initial = '', onSubmit, onClose, title }: { initial
         )}
         <div className="modal__actions">
           {onClose && (
-            <button type="button" className="btn btn--ghost" onClick={onClose}>
+            <PixelButton variant="parchment" onClick={onClose}>
               Cancel
-            </button>
+            </PixelButton>
           )}
-          <button type="submit" className="btn btn--primary" disabled={!check.ok}>
+          <PixelButton type="submit" variant="gold" icon={onClose ? 'check' : 'wand'} disabled={!check.ok}>
             {onClose ? 'Save' : 'Begin my journey'}
-          </button>
+          </PixelButton>
         </div>
       </form>
     </Modal>

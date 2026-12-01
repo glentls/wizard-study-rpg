@@ -1,0 +1,56 @@
+{
+	"version": 2,
+	"names": {
+		"@wizard-study/client:src @wizard-study/client:src/components @wizard-study/client:src/game @wizard-study/client:src/scenes @wizard-study/client:test": "Game Client",
+		"folder:client": "Game Client",
+		"@wizard-study/server:src @wizard-study/server:src/config @wizard-study/server:src/content @wizard-study/server:src/db @wizard-study/server:src/http @wizard-study/server:src/lib @wizard-study/server:src/modules/admin @wizard-study/server:src/modules/analytics @wizard-study/server:src/modules/combat @wizard-study/server:src/modules/focus @wizard-study/server:src/modules/history @wizard-study/server:src/modules/identity @wizard-study/server:src/modules/ledger @wizard-study/server:src/modules/research @wizard-study/server:src/modules/wizard @wizard-study/server:src/scripts @wizard-study/server:test": "Backend API",
+		"folder:server": "Backend API",
+		"@wizard-study/client:src @wizard-study/client:src/components @wizard-study/client:src/game @wizard-study/client:src/pixel @wizard-study/client:src/scenes @wizard-study/client:test": "Game Client",
+		"@wizard-study/client:src @wizard-study/client:src/components @wizard-study/client:src/game @wizard-study/client:src/pixel @wizard-study/client:src/scenes @wizard-study/client:src/scenes/profile @wizard-study/client:test": "Game Client",
+		"@wizard-study/client:src @wizard-study/client:src/components @wizard-study/client:src/game @wizard-study/client:src/pixel @wizard-study/client:src/pixel/models @wizard-study/client:src/scenes @wizard-study/client:src/scenes/profile @wizard-study/client:test": "Game Client"
+	},
+	"prose": {
+		"@wizard-study/client:src @wizard-study/client:src/components @wizard-study/client:src/game @wizard-study/client:src/scenes @wizard-study/client:test": {
+			"name": "Game Client",
+			"kind": "ui",
+			"summary": "A browser based interactive client that combines React views, local game state, and scene navigation into one playable app.\n\nRenders the wizard study interface, manages phases and transitions, shows cards, prompts, hotspots, and scene screens, and keeps client side game data in sync with storage and sound.\n\nRuns in the browser.\n\nUses the game state and scene systems; the browser mounts it from main.tsx.",
+			"role": "Provides the player facing game experience."
+		},
+		"folder:client": {
+			"name": "Game Client",
+			"kind": "ui",
+			"summary": "A React client, it renders the wizard study game and its supporting scenes, widgets, and state helpers.\n\nDefines the app shell, game state, scene views, pixel UI, and client tests from client/src and client/test.\n\nRuns in the browser.\n\nUses the game, pixel, components, and scenes systems.",
+			"role": "Handles the browser game experience."
+		},
+		"@wizard-study/server:src @wizard-study/server:src/config @wizard-study/server:src/content @wizard-study/server:src/db @wizard-study/server:src/http @wizard-study/server:src/lib @wizard-study/server:src/modules/admin @wizard-study/server:src/modules/analytics @wizard-study/server:src/modules/combat @wizard-study/server:src/modules/focus @wizard-study/server:src/modules/history @wizard-study/server:src/modules/identity @wizard-study/server:src/modules/ledger @wizard-study/server:src/modules/research @wizard-study/server:src/modules/wizard @wizard-study/server:src/scripts @wizard-study/server:test": {
+			"name": "Backend API",
+			"kind": "gateway",
+			"summary": "A Node server platform, it exposes HTTP middleware, domain services, persistence, config, and worker entrypoints.\n\nDefines the server bootstrap, config, content tables, database layer, middleware, and the combat, focus, identity, research, wizard, admin, history, analytics, and ledger modules.\n\nRuns as server processes and background work.\n\nUses config, db, lib, http, content, and all domain modules.",
+			"role": "Coordinates the API, content, and gameplay services."
+		},
+		"folder:server": {
+			"name": "Backend API",
+			"kind": "gateway",
+			"summary": "A Node server platform, it exposes HTTP middleware, domain services, persistence, config, and worker entrypoints.\n\nDefines the server bootstrap, config, content tables, database layer, middleware, and the combat, focus, identity, research, wizard, admin, history, analytics, and ledger modules.\n\nRuns as server processes and background work.\n\nUses config, db, lib, http, content, and all domain modules.",
+			"role": "Coordinates the API, content, and gameplay services."
+		},
+		"@wizard-study/client:src @wizard-study/client:src/components @wizard-study/client:src/game @wizard-study/client:src/pixel @wizard-study/client:src/scenes @wizard-study/client:test": {
+			"name": "Game Client",
+			"kind": "ui",
+			"summary": "A browser client that renders the game and manages local gameplay flow.\n\nBoots the app, renders reusable widgets and scenes, and keeps client game state.\n\nRuns in the browser.\n\nUses game state, scene views, and shared UI components.",
+			"role": "Handles the browser game experience."
+		},
+		"@wizard-study/client:src @wizard-study/client:src/components @wizard-study/client:src/game @wizard-study/client:src/pixel @wizard-study/client:src/scenes @wizard-study/client:src/scenes/profile @wizard-study/client:test": {
+			"name": "Game Client",
+			"kind": "ui",
+			"summary": "A React front end, it assembles game state, scenes, pixel UI, and reusable controls into the player experience.\n\nRenders the app shell, HUD, session setup, scenes, sprites, and supporting game helpers from the client folder.\n\nRuns in the browser.\n\nUses the game state and pixel layers, and the scenes and components call back into shared game helpers.",
+			"role": "Handles the playable browser interface."
+		},
+		"@wizard-study/client:src @wizard-study/client:src/components @wizard-study/client:src/game @wizard-study/client:src/pixel @wizard-study/client:src/pixel/models @wizard-study/client:src/scenes @wizard-study/client:src/scenes/profile @wizard-study/client:test": {
+			"name": "Game Client",
+			"kind": "ui",
+			"summary": "A React client, it renders the wizard study game and its supporting scenes, widgets, and state helpers.\n\nDefines the app shell, game state, scene views, pixel UI, and client tests from client/src and client/test.\n\nRuns in the browser.\n\nUses the game, pixel, components, and scenes systems.",
+			"role": "Handles the browser game experience."
+		}
+	}
+}
