@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
+import { PixelIcon } from '../pixel/icons';
 import { SAVE_KEY } from './config';
 import { playBreakOver, playComplete } from './sound';
 import { duration } from './format';
@@ -205,7 +206,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       <div className="toasts" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className="toast">
-            {t.text}
+            <PixelIcon name="sparkle" scale={2} />
+            <span>{t.text}</span>
           </div>
         ))}
       </div>

@@ -4,7 +4,9 @@ import { maxLevelOf, statAt, upgradeCost } from '../game/progression';
 import { playInvest } from '../game/sound';
 import { investBlock, maxInvestAmount, upgradeState } from '../game/state';
 import { useGame } from '../game/store';
-import { Bar } from './ui';
+import { PixelIcon } from '../pixel/icons';
+import { PixelBadge, PixelBar, PixelButton } from '../pixel/PixelUI';
+import { upgradeIcon } from './spellIcons';
 
 /**
  * The zoomed-in view of one spell (or mana upgrade): name, level, XP bar and two buttons.
@@ -45,80 +47,90 @@ export function SpellCard({ id, onBack, closing }: { id: string; onBack: () => v
   else if (block === 'maxed') hint = def.kind === 'ward' ? 'Learned! The portal on the island is open.' : 'Mastered! This one is at its highest level.';
 
   return (
-    <section className={`spell-card${closing ? ' spell-card--closing' : ''}`} style={{ ['--el' as string]: color }} aria-labelledby="spell-card-title">
-      <button type="button" className="btn btn--ghost back-btn spell-card__back" onClick={onBack}>
-        <span aria-hidden="true">←</span> Back to scroll
-      </button>
+    <section className={`rm-card rm-page${closing ? ' rm-card--closing' : ''}`} style={{ ['--el' as string]: color }} aria-labelledby="spell-card-title">
+      <PixelButton variant="parchment" size="sm" icon="back" className="rm-card__back" onClick={onBack}>
+        Back to scroll
+      </PixelButton>
 
-      <div className="spell-card__icon" key={flash} data-flash={flash > 0 || undefined} aria-hidden="true">
-        {def.icon}
-      </div>
-      {flash > 0 && (
-        <p className="spell-card__levelup" key={`l${flash}`} role="status">
-          Level {cur.level}!
-        </p>
-      )}
-
-      <h3 id="spell-card-title" className="spell-card__name">
-        {def.name}
-      </h3>
-      <p className="spell-card__role">
-        <span className="role-chip">{def.role}</span>
-        {def.element && <span className="muted"> · {elementDef(def.element).name} spell</span>}
-        {def.kind === 'mana' && <span className="muted"> · Mana scroll</span>}
-        {def.kind === 'ward' && <span className="muted"> · Warding charm</span>}
-      </p>
-      <p className="spell-card__desc">{def.description}</p>
-      <div className="spell-card__effect">
-        <p className="spell-card__effect-title">
-          In the dungeon
-        </p>
-        <p className="spell-card__effect-text">{def.effect}</p>
-        {def.battle && (
-          <p className="spell-card__battle">
-            <span>⏱ every {def.battle.cooldown} s</span>
-            <span>🔮 {def.battle.mana} mana</span>
-            <span>{def.battle.target === 'all' ? '🎯 all foes' : def.battle.target === 'self' ? '🛡 you' : '🎯 one foe'}</span>
+      <div className="rm-card__hero">
+        <span className="rm-card__icon" key={flash} data-flash={flash > 0 || undefined} aria-hidden="true">
+          <PixelIcon name={upgradeIcon(def)} scale={6} />
+        </span>
+        {flash > 0 && (
+          <p className="rm-card__levelup" key={`l${flash}`} role="status">
+            Level {cur.level}!
           </p>
         )}
       </div>
 
-      <div className="spell-card__level">
-        {cur.level === 0 ? 'Not learned yet' : `Level ${cur.level}`} <span className="muted">/ {maxLevel}</span>
+      <h3 id="spell-card-title" className="rm-card__name">
+        {def.name}
+      </h3>
+      <p className="rm-card__role">
+        <span className="rm-chip">{def.role}</span>
+        {def.element && <span className="rm-muted"> {elementDef(def.element).name} spell</span>}
+        {def.kind === 'mana' && <span className="rm-muted"> Mana scroll</span>}
+        {def.kind === 'ward' && <span className="rm-muted"> Warding charm</span>}
+      </p>
+      <p className="rm-card__desc">{def.description}</p>
+      <div className="rm-card__effect">
+        <p className="rm-card__effect-title">
+          <PixelIcon name="wand" scale={2} /> In the dungeon
+        </p>
+        <p className="rm-card__effect-text">{def.effect}</p>
+        {def.battle && (
+          <p className="rm-card__battle">
+            <PixelBadge variant="parchment" icon="clock">every {def.battle.cooldown} s</PixelBadge>
+            <PixelBadge variant="parchment" icon="potion">{def.battle.mana} mana</PixelBadge>
+            <PixelBadge variant="parchment" icon={def.battle.target === 'self' ? 'shield' : 'wand'}>
+              {def.battle.target === 'all' ? 'all foes' : def.battle.target === 'self' ? 'you' : 'one foe'}
+            </PixelBadge>
+          </p>
+        )}
+      </div>
+
+      <div className="rm-card__level">
+        <PixelBadge variant="wood" icon="star">
+          {cur.level === 0 ? 'Not learned yet' : `Level ${cur.level}`} / {maxLevel}
+        </PixelBadge>
       </div>
 
       {!maxed && (
         <>
-          <Bar value={cur.progress} max={cost} className="bar--spell" label={`${cur.progress} of ${cost} XP towards level ${cur.level + 1}`} />
-          <p className="spell-card__xp">
+          <PixelBar value={cur.progress} max={cost} variant="element" segments={Math.min(10, cost)} className="rm-card__bar" label={`${cur.progress} of ${cost} XP towards level ${cur.level + 1}`} />
+          <p className="rm-card__xp">
             {cur.progress} / {cost} XP to {cur.level === 0 ? 'learn' : `level ${cur.level + 1}`}
           </p>
         </>
       )}
 
-      <p className="spell-card__stat">
+      <p className="rm-card__stat">
         {def.stat.label}: <strong>{cur.level > 0 ? fmtStat(cur.level) : '—'}</strong>
         {!maxed && (
           <>
             {' '}
-            <span aria-hidden="true">→</span> <strong className="up">{fmtStat(cur.level + 1)}</strong>
+            <span aria-hidden="true">→</span> <strong className="rm-up-stat">{fmtStat(cur.level + 1)}</strong>
           </>
         )}
       </p>
 
-      <p className="spell-card__wallet">
-        <span aria-hidden="true">✨</span> {state.xpUnspent} XP to invest
+      <p className="rm-card__wallet">
+        <PixelBadge icon="xp">{state.xpUnspent} XP to invest</PixelBadge>
       </p>
 
-      <div className="spell-card__actions">
-        <button type="button" className="btn btn--secondary" disabled={block !== null} onClick={() => invest(1)}>
+      <div className="rm-card__actions">
+        <PixelButton variant="wood" sfx={false} disabled={block !== null} onClick={() => invest(1)}>
           Invest 1
-        </button>
-        <button type="button" className="btn btn--primary" disabled={block !== null} onClick={() => invest('max')}>
+        </PixelButton>
+        <PixelButton variant="gold" icon="sparkle" sfx={false} disabled={block !== null} onClick={() => invest('max')}>
           Invest max{maxAmount > 0 ? ` (+${maxAmount})` : ''}
-        </button>
+        </PixelButton>
       </div>
-      {hint && <p className="note spell-card__hint">{hint}</p>}
+      {hint && (
+        <p className="rm-card__hint">
+          <PixelIcon name={block === 'maxed' ? 'check' : block === 'no-xp' ? 'xp' : 'lock'} scale={2} /> {hint}
+        </p>
+      )}
     </section>
   );
 }
