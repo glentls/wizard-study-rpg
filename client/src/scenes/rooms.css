@@ -125,7 +125,7 @@
 .rm-el__head { box-shadow: inset 6px 0 0 var(--el); }
 .rm-el--open > .rm-el__head { border-image-source: var(--frame-parchment); }
 .rm-el__name { font-weight: 700; font-size: 1.1rem; flex: 1; }
-.rm-el__meta { font-family: var(--pixel-small); font-size: 0.75rem; color: var(--ink-soft, #6b4a32); }
+.rm-el__meta { font-family: var(--pixel-small); font-size: 0.85rem; color: var(--ink-soft, #6b4a32); }
 .rm-el--sealed .rm-el__head { opacity: 0.6; filter: grayscale(0.7); }
 .rm-el--sealed .rm-el__head:hover { animation: px-wiggle 0.3s ease-in-out; }
 
@@ -146,13 +146,13 @@
 .rm-up__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .rm-up__name { font-weight: 700; }
 .rm-up__desc { font-size: 0.85rem; line-height: 1.25; }
-.rm-up__sub { font-family: var(--pixel-small); font-size: 0.7rem; color: var(--ink-soft, #6b4a32); }
+.rm-up__sub { font-family: var(--pixel-small); font-size: 0.8rem; color: var(--ink-soft, #6b4a32); }
 .rm-up__bar { margin-top: 4px; height: 12px; }
 .rm-up__lvl { align-self: center; }
 .rm-up--locked { opacity: 0.7; }
 .rm-up--locked .rm-slot { filter: grayscale(1); }
 .rm-up--maxed .rm-slot { border-image-source: var(--frame-gold); }
-.rm-chip { display: inline-block; padding: 0 5px; margin-left: 4px; font-family: var(--pixel-small); font-size: 0.65rem; vertical-align: middle; color: #fff8e7; background: #6b3fa0; box-shadow: 0 0 0 2px #3b1f66; }
+.rm-chip { display: inline-block; padding: 0 5px; margin-left: 4px; font-family: var(--pixel-small); font-size: 0.75rem; vertical-align: middle; color: #fff8e7; background: #6b3fa0; box-shadow: 0 0 0 2px #3b1f66; }
 .rm-muted { color: var(--ink-soft, #6b4a32); }
 
 /* Spell page (SpellCard) */
@@ -182,7 +182,7 @@
 .rm-card__effect-text { font-size: 0.9rem; }
 .rm-card__battle { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px !important; }
 .rm-card__bar { width: min(420px, 100%); height: 18px; }
-.rm-card__xp { font-family: var(--pixel-small); font-size: 0.8rem; }
+.rm-card__xp { font-family: var(--pixel-small); font-size: 0.9rem; }
 .rm-up-stat { color: #3f8a3a; }
 .rm-card__actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
 .rm-card__hint { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--ink-soft, #6b4a32); }

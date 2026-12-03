@@ -66,7 +66,7 @@ button { font: inherit; color: inherit; }
 .hud__wizard:hover .hud__avatar { border-image-source: var(--frame-gold); }
 .hud__who { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; gap: 2px; }
 .hud__name { font-family: var(--pixel-font); font-weight: 700; font-size: 1.05rem; color: #fff8e7; text-shadow: 0 2px 0 #000; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hud__level { display: flex; align-items: center; gap: 6px; font-family: var(--pixel-small); font-size: 0.7rem; color: var(--gold); text-shadow: 0 1px 0 #000; }
+.hud__level { display: flex; align-items: center; gap: 6px; font-family: var(--pixel-small); font-size: 0.8rem; color: var(--gold); text-shadow: 0 1px 0 #000; }
 .hud__bar { width: 76px; }
 .hud__right { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 .hud__chip { transition: transform 0.08s ease-in-out; }
@@ -84,7 +84,7 @@ button { font: inherit; color: inherit; }
 .chip__action {
   border-style: solid; border-width: calc(var(--px) * 2); border-image: var(--frame-red) 3 fill / calc(var(--px) * 2) stretch;
   background: none; border-radius: 0; padding: 0 0.4em; margin-left: 4px; cursor: var(--cursor-hot, pointer);
-  font-family: var(--pixel-small); font-size: 0.7rem; color: #fff8e7; transition: transform 0.08s ease-in-out;
+  font-family: var(--pixel-small); font-size: 0.8rem; color: #fff8e7; transition: transform 0.08s ease-in-out;
 }
 .chip__action:hover { transform: translateY(calc(var(--px) * -1)); border-image-source: var(--frame-red-hover); }
 .chip__action:active { transform: translateY(var(--px)); border-image-source: var(--frame-red-in); }
@@ -255,7 +255,7 @@ button { font: inherit; color: inherit; }
 .slider:active::-webkit-slider-thumb { transform: translateY(1px); }
 .slider::-moz-range-thumb { width: 22px; height: 28px; border: 3px solid #1a1026; border-radius: 0; background: var(--gold); }
 .slider:focus-visible { outline: var(--px) dashed var(--gold); outline-offset: calc(var(--px) * 3); }
-.slider__ticks { display: flex; justify-content: space-between; font-family: var(--pixel-small); font-size: 0.7rem; color: var(--ink-soft); margin-top: 8px; }
+.slider__ticks { display: flex; justify-content: space-between; font-family: var(--pixel-small); font-size: 0.8rem; color: var(--ink-soft); margin-top: 8px; }
 .session-setup__info { list-style: none; margin: 14px 0 4px; display: grid; gap: 6px; font-size: 0.95rem; }
 .session-setup__info li { display: flex; align-items: center; gap: 8px; }
 
@@ -263,7 +263,7 @@ button { font: inherit; color: inherit; }
 /* result card */
 .result-card { text-align: center; }
 .result-card__wizard { display: flex; justify-content: center; margin: 2px 0 4px; animation: px-pop-in 0.3s ease-in-out both; }
-.result-card__kicker { margin: 0 !important; text-transform: uppercase; letter-spacing: 0.15em; font-family: var(--pixel-small); font-size: 0.75rem; color: var(--ink-soft); }
+.result-card__kicker { margin: 0 !important; text-transform: uppercase; letter-spacing: 0.15em; font-family: var(--pixel-small); font-size: 0.85rem; color: var(--ink-soft); }
 .result-card__time { margin: 2px 0 6px; font-family: var(--pixel-font); font-size: 2.4rem; text-shadow: 0 3px 0 rgba(160, 120, 74, 0.5); }
 .result-card__potion { display: flex; align-items: center; justify-content: center; gap: 8px; animation: px-pop-in 0.28s 0.2s ease-in-out both; }
 .rewards { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
@@ -383,11 +383,11 @@ button { font: inherit; color: inherit; }
   padding: 4px 10px; color: var(--text); animation: px-rise-in 0.4s ease-in-out both;
 }
 .dungeon-panel p { margin: 0; }
-.dungeon-panel__theme { font-family: var(--pixel-small); font-size: 0.7rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
+.dungeon-panel__theme { font-family: var(--pixel-small); font-size: 0.8rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
 .dungeon-panel__theme .muted { text-transform: none; letter-spacing: 0; }
 .dungeon-panel__floor { font-size: 1.9rem; font-weight: 700; line-height: 1.15; display: flex; align-items: center; gap: 8px; color: #fff1a8; text-shadow: 0 3px 0 #a8681c; animation: floor-in 0.45s ease-in-out both; }
 @keyframes floor-in { from { transform: translateY(8px) scale(0.9); opacity: 0.2; } }
-.boss-chip { font-family: var(--pixel-small); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 0 6px; color: #fff8e7; text-shadow: none; background: #c73b3b; box-shadow: 0 0 0 2px #7a1f24; }
+.boss-chip { font-family: var(--pixel-small); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 0 6px; color: #fff8e7; text-shadow: none; background: #c73b3b; box-shadow: 0 0 0 2px #7a1f24; }
 .dungeon-panel__line { font-size: 0.85rem; }
 .dungeon-panel__pace { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; margin: 6px 0 4px; }
 .dungeon-panel__bar { flex: 1; }
@@ -408,7 +408,7 @@ button { font: inherit; color: inherit; }
 .loadout__slot--empty { color: var(--muted); opacity: 0.8; }
 .loadout__icon { display: grid; place-items: center; height: 30px; font-size: 1.6rem; line-height: 1; }
 .loadout__name { font-weight: 700; font-size: 0.8rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.loadout__lvl { font-family: var(--pixel-small); font-size: 0.65rem; color: var(--gold); }
+.loadout__lvl { font-family: var(--pixel-small); font-size: 0.75rem; color: var(--gold); }
 .loadout__stats { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; padding: 0 10px; font-size: 0.85rem; text-align: center; }
 .loadout__stats > span { display: inline-flex; align-items: center; gap: 4px; }
 .loadout__stats .warn { color: #ff8a7a; }
@@ -427,7 +427,7 @@ button { font: inherit; color: inherit; }
 .picker__icon { flex: none; }
 .picker__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .picker__name { font-weight: 700; }
-.picker__sub { font-family: var(--pixel-small); font-size: 0.7rem; color: var(--ink-soft, #6b4a32); }
+.picker__sub { font-family: var(--pixel-small); font-size: 0.8rem; color: var(--ink-soft, #6b4a32); }
 .dungeon-intro__list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 8px; }
 .dungeon-intro__list li { display: flex; align-items: flex-start; gap: 8px; }
 .dungeon-intro__list .px-icon { flex: none; margin-top: 3px; }

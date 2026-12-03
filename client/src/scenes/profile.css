@@ -86,7 +86,7 @@
 .pf-stat:hover { transform: translateY(-3px); }
 .pf-stat__icon { grid-row: span 2; }
 .pf-stat__value { font-size: 1.3rem; font-weight: 700; color: #fff1a8; text-shadow: 2px 2px 0 #1a1026; }
-.pf-stat__label { font-family: var(--pixel-small); font-size: 0.7rem; }
+.pf-stat__label { font-family: var(--pixel-small); font-size: 0.8rem; }
 
 /* weekly chart */
 .pf-chart { display: flex; gap: 6px; height: 200px; align-items: stretch; padding: 8px;
@@ -101,7 +101,7 @@
   transform-origin: bottom; animation: pf-grow 500ms ease-in-out both;
 }
 .pf-chart__col.is-hot .pf-chart__bar { background: #f5c451; box-shadow: inset 4px 0 0 #fff1a8, inset -4px 0 0 #a8681c; }
-.pf-chart__label { font-family: var(--pixel-small); font-size: 0.7rem; color: #2b1d14; }
+.pf-chart__label { font-family: var(--pixel-small); font-size: 0.8rem; color: #2b1d14; }
 @keyframes pf-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 
 /* potion inventory */
@@ -113,7 +113,7 @@
 }
 .pf-inv__slot:hover, .pf-inv__slot:focus-visible { transform: translateY(-3px); outline: none; border-image-source: var(--frame-gold); }
 .pf-inv__slot.is-empty { opacity: 0.55; }
-.pf-inv__name { font-family: var(--pixel-small); font-size: 0.65rem; color: #fbe9c8; text-align: center; }
+.pf-inv__name { font-family: var(--pixel-small); font-size: 0.75rem; color: #fbe9c8; text-align: center; }
 .pf-inv__count { position: absolute; top: 2px; right: 4px; font-weight: 700; color: #fff1a8; text-shadow: 2px 2px 0 #1a1026; }
 .pf-inv__tip {
   position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 3;

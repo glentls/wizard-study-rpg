@@ -1,11 +1,12 @@
 /* Pixel UI kit. Frames are 9x9 PNGs generated at startup (theme.ts) and used as 9-slice
-   border-images, so every box has a crisp pixel border. --px is the art-pixel size. */
+   border-images, so every box has a crisp pixel border. --px is the art-pixel size (2px keeps
+   frames light so text has room; small labels use Pixelify Sans, which has real lowercase). */
 
 :root {
-  --px: 3px;
+  --px: 2px;
   --px-border: calc(var(--px) * 3);
   --pixel-font: 'Pixelify Sans', 'Silkscreen', ui-monospace, monospace;
-  --pixel-small: 'Silkscreen', 'Pixelify Sans', ui-monospace, monospace;
+  --pixel-small: 'Pixelify Sans', 'Silkscreen', ui-monospace, monospace;
 }
 
 img.px-icon,
